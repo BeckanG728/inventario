@@ -539,10 +539,12 @@ flowchart LR
 
     JT --- CUN101
     JT --- CUN201
+    JT --- CUN202
     JT --- CUN203
     JT --- CUN301
     JT --- CUN401
     MEC --- CUN202
+    MEC --- CUN401
     PROV --- CUN201
     PROV --- CUN301
     CLI -. " origina el servicio " .-> MEC
@@ -551,7 +553,7 @@ flowchart LR
 ```
 
 **Lectura del diagrama.** El Jefe de taller concentra la administración del catálogo, las entradas, los ajustes, el
-control de abastecimiento y las consultas. El mecánico participa únicamente en el registro del consumo. El proveedor y
+control de abastecimiento y las consultas. El mecánico participa en el registro del consumo y en la consulta de existencias. El proveedor y
 el cliente son actores externos: el primero interviene en la entrega y en la coordinación de la reposición; el segundo
 origina el servicio, pero no ejecuta ningún caso de uso del inventario.
 
@@ -560,7 +562,10 @@ origina el servicio, pero no ejecuta ningún caso de uso del inventario.
 ## 2.2 Realización de los Casos de Uso del Negocio
 
 Cada caso de uso se especifica con los once apartados requeridos. Los diagramas de actividades y de clases se presentan
-en notación Mermaid y reflejan las reglas de negocio, la validación de stock y la trazabilidad de los movimientos.
+en notación Mermaid y reflejan las reglas de negocio, la validación de stock y la trazabilidad de los movimientos. En los
+diagramas de actividades, cada carril identifica al actor que ejecuta la actividad o al sistema cuando valida, calcula o
+persiste; el verde señala las actividades a automatizar, el amarillo las actividades manuales y las líneas discontinuas
+representan el flujo de objetos o datos.
 
 ### 2.2.1 Especificación del caso de uso del negocio CUN101 – Gestionar productos, categorías y proveedores
 
@@ -677,23 +682,55 @@ CUN201 y CUN202 dependen de que los productos y proveedores necesarios estén re
 
 ```mermaid
 flowchart TD
-    A([Inicio]) --> B[Acceder a la gestión del catálogo]
-    B --> C{¿Qué desea gestionar?}
-C -- Producto --> D[Ingresar código, nombre, categoría,<br/>unidad base, presentación y factor,<br/>stock mínimo y proveedor principal]
-C -- Categoría --> E[Ingresar nombre y descripción<br/>de la categoría]
-C -- Proveedor --> F[Ingresar RUC, razón social<br/>y datos de contacto]
-D --> G[Validar campos obligatorios,<br/>unicidad del código y del RUC,<br/>y estado de categoría y proveedor]
-E --> G
-F --> G
-G --> H{¿Datos válidos?}
-H -- No --> I[Mostrar observaciones]
-I --> C
-H -- Sí --> J[Guardar registro]
-J --> K{¿Es producto nuevo?}
-K -- Sí --> L[Asignar stock inicial cero]
-K -- No --> M[Conservar stock y movimientos]
-L --> N([Fin])
-M --> N
+    classDef auto fill:#d8f3dc,stroke:#2b8a3e,color:#1b4332
+    classDef manual fill:#fff3bf,stroke:#b08900,color:#5f4b00
+    classDef dato fill:#d0ebff,stroke:#1971c2,color:#134a74
+    classDef decision fill:#fff0f6,stroke:#c2255c,color:#8a1a44
+    classDef nodo fill:#222222,stroke:#222222,color:#ffffff
+
+    subgraph JT["Carril: Jefe de taller"]
+        INI([Inicio]):::nodo --> A1[Acceder a la gestión del catálogo]:::manual
+        A1 --> D1{¿Qué desea gestionar?}:::decision
+        D1 -- Producto --> A2[Ingresar código, nombre, descripción,<br/>categoría, unidad base, presentación y factor,<br/>stock mínimo y proveedor principal]:::manual
+        D1 -- Categoría --> A3[Ingresar nombre y descripción<br/>de la categoría]:::manual
+        D1 -- Proveedor --> A4[Ingresar RUC, razón social<br/>y datos de contacto]:::manual
+        A5[Revisar los datos ingresados]:::manual
+        A6[Confirmar el registro o la actualización]:::manual
+        A7[Corregir datos o elegir registros válidos]:::manual
+        A8[Solicitar desactivar un producto con historial]:::manual
+        FIN([Fin]):::nodo
+    end
+
+    subgraph SYS["Carril: Sistema de inventario"]
+        S1[Validar campos obligatorios, unicidad de código y RUC,<br/>existencia y estado de categoría y proveedor]:::auto
+        D2{¿Datos válidos?}:::decision
+        S2[Mostrar observaciones]:::auto
+        S3[Guardar registro]:::auto
+        D3{¿Es producto nuevo?}:::decision
+        S4[Asignar stock inicial cero]:::auto
+        S5[Conservar stock y movimientos]:::auto
+        S6[Mostrar confirmación]:::auto
+        S7[Verificar movimientos históricos]:::auto
+        D4{¿Tiene movimientos?}:::decision
+        S8[Desactivar lógicamente y conservar historial]:::auto
+        S9[Rechazar eliminación física]:::auto
+        OBJ[(Catálogo actualizado<br/>productos, categorías y proveedores)]:::dato
+    end
+
+    A2 --> S1
+    A3 --> S1
+    A4 --> S1
+    S1 --> D2
+    D2 -- No --> S2 --> A7 --> S1
+    D2 -- Sí --> A5 --> A6 --> S3
+    S3 --> D3
+    D3 -- Sí --> S4 --> S6
+    D3 -- No --> S5 --> S6
+    S6 --> FIN
+    S3 -.-> OBJ
+    A8 --> S7 --> D4
+    D4 -- Sí --> S8 --> FIN
+    D4 -- No --> S9 --> A7
 ```
 
 ##### 11.2 Diagrama de Clases
@@ -849,19 +886,50 @@ La confirmación de la entrada actualiza las alertas del CUN301.
 
 ```mermaid
 flowchart TD
-    A([Inicio]) --> B[Proveedor entrega los productos]
-    B --> C[Verificar productos y cantidades]
-    C --> D[Acceder al registro de entradas]
-    D --> E[Seleccionar producto y proveedor]
-    E --> F[Ingresar cantidad y costo unitario]
-    F --> G{¿Producto y proveedor<br/>activos y datos válidos?}
-G -- No --> H[Mostrar error de validación]
-H --> E
-G -- Sí --> I[Revisar y confirmar]
-I --> J[Registrar movimiento de entrada<br/>con fecha y usuario]
-J --> K[Incrementar stock y actualizar<br/>costo de última compra]
-K --> L[Recalcular alertas al consultar]
-L --> M([Fin])
+    classDef auto fill:#d8f3dc,stroke:#2b8a3e,color:#1b4332
+    classDef manual fill:#fff3bf,stroke:#b08900,color:#5f4b00
+    classDef dato fill:#d0ebff,stroke:#1971c2,color:#134a74
+    classDef decision fill:#fff0f6,stroke:#c2255c,color:#8a1a44
+    classDef nodo fill:#222222,stroke:#222222,color:#ffffff
+
+    subgraph PROV["Carril: Proveedor (externo)"]
+        INI([Inicio]):::nodo --> P1[Entregar los productos al taller]:::manual
+    end
+
+    subgraph JT["Carril: Jefe de taller"]
+        J1[Verificar productos y cantidades recibidas]:::manual
+        J2[Acceder al registro de entradas]:::manual
+        J3[Seleccionar producto y proveedor de la entrega]:::manual
+        J4[Ingresar cantidad recibida y costo unitario]:::manual
+        J5[Revisar y confirmar la entrada]:::manual
+        J6[Corregir cantidad, costo o selección]:::manual
+        J7[Registrar o reactivar producto o proveedor<br/>mediante CUN101]:::manual
+        FIN([Fin]):::nodo
+    end
+
+    subgraph SYS["Carril: Sistema de inventario"]
+        S1[Validar que producto y proveedor estén activos,<br/>cantidad mayor que cero y costo no negativo]:::auto
+        D1{¿Datos válidos?}:::decision
+        S2[Mostrar error de validación]:::auto
+        S3[Calcular el stock posterior]:::auto
+        S4[Registrar movimiento de entrada<br/>con fecha y usuario]:::auto
+        S5[Actualizar stock y costo de última compra<br/>en una sola transacción]:::auto
+        D2{¿Error al confirmar?}:::decision
+        S6[Revertir la operación completa]:::auto
+        S7[Informar que no se registró la entrada]:::auto
+        S8[Recalcular alertas al consultar<br/>y mostrar confirmación]:::auto
+        OBJ[(Movimiento de entrada<br/>stock anterior y posterior)]:::dato
+    end
+
+    P1 --> J1 --> J2 --> J3 --> J4 --> S1
+    S1 --> D1
+    D1 -- No --> S2
+    S2 --> J6 --> J3
+    S2 --> J7 --> J3
+    D1 -- Sí --> J5 --> S3 --> S4 --> S5 --> D2
+    D2 -- Sí --> S6 --> S7 --> J6
+    D2 -- No --> S8 --> FIN
+    S4 -.-> OBJ
 ```
 
 ##### 11.2 Diagrama de Clases
@@ -1004,20 +1072,45 @@ CUN202 genera movimientos de salida que pueden consultarse mediante CUN401 y que
 
 ```mermaid
 flowchart TD
-    A([Inicio]) --> B[Mecánico realiza la tarea]
-    B --> C[Acceder al registro de consumo]
-    C --> D[Registrar finalidad del uso]
-    D --> E[Seleccionar producto y cantidad]
-    E --> F{¿Agregar otro producto?}
-F -- Sí --> E
-F -- No --> G[Validar finalidad, cantidades,<br/>estado de productos y stock]
-G --> H{¿Todo válido?}
-H -- No --> I[Informar producto o cantidad<br/>con problema]
-I --> E
-H -- Sí --> J[Revisar y confirmar consumo]
-J --> K[Registrar movimientos de salida<br/>y descontar stock en una transacción]
-K --> L[Recalcular alertas al consultar]
-L --> M([Fin])
+    classDef auto fill:#d8f3dc,stroke:#2b8a3e,color:#1b4332
+    classDef manual fill:#fff3bf,stroke:#b08900,color:#5f4b00
+    classDef dato fill:#d0ebff,stroke:#1971c2,color:#134a74
+    classDef decision fill:#fff0f6,stroke:#c2255c,color:#8a1a44
+    classDef nodo fill:#222222,stroke:#222222,color:#ffffff
+
+    subgraph USR["Carril: Mecánico o Jefe de taller"]
+        INI([Inicio]):::nodo --> U1[Realizar la tarea de mantenimiento o reparación]:::manual
+        U1 --> U2[Acceder al registro de consumo]:::manual
+        U2 --> U3[Registrar la finalidad del uso]:::manual
+        U3 --> U4[Seleccionar producto e indicar cantidad]:::manual
+        D1{¿Agregar otro producto?}:::decision
+        D1 -- Sí --> U4
+        D1 -- No --> U5[Añadir referencia opcional de vehículo o cliente]:::manual
+        U5 --> U6[Revisar y confirmar el consumo]:::manual
+        U7[Corregir finalidad, productos o cantidades]:::manual
+        FIN([Fin]):::nodo
+    end
+
+    subgraph SYS["Carril: Sistema de inventario"]
+        S1[Validar finalidad, cantidades mayores que cero<br/>y estado de todos los productos]:::auto
+        S2[Comprobar stock suficiente<br/>para cada producto]:::auto
+        D2{¿Todo válido?}:::decision
+        S3[Informar producto o cantidad con problema<br/>sin descontar stock]:::auto
+        S4[Registrar consumo y movimientos<br/>de salida por producto]:::auto
+        S5[Descontar existencias<br/>en una sola transacción]:::auto
+        D3{¿Error al confirmar?}:::decision
+        S6[Revertir el consumo completo<br/>y evitar duplicarlo]:::auto
+        S7[Recalcular alertas al consultar<br/>y mostrar confirmación]:::auto
+        OBJ[(Consumo con finalidad<br/>y movimientos de salida)]:::dato
+    end
+
+    U4 --> D1
+    U6 --> S1 --> S2 --> D2
+    D2 -- No --> S3 --> U7 --> U4
+    D2 -- Sí --> S4 --> S5 --> D3
+    D3 -- Sí --> S6 --> U7
+    D3 -- No --> S7 --> FIN
+    S4 -.-> OBJ
 ```
 
 ##### 11.2 Diagrama de Clases
@@ -1155,20 +1248,49 @@ CUN203 actualiza el stock utilizado por CUN301 y la información histórica cons
 
 ```mermaid
 flowchart TD
-    A([Inicio]) --> B[Realizar conteo físico]
-    B --> C[Acceder al ajuste de inventario]
-    C --> D[Seleccionar producto]
-    D --> E[Registrar cantidad física y justificación]
-    E --> F[Obtener stock registrado<br/>y calcular diferencia]
-    F --> G{¿Producto activo, cantidad<br/>no negativa y justificación completa?}
-G -- No --> H[Mostrar error]
-H --> D
-G -- Sí --> I[Revisar diferencia calculada]
-I --> J[Confirmar ajuste]
-J --> K[Registrar movimiento de ajuste<br/>con stock anterior y posterior]
-K --> L[Actualizar existencias]
-L --> M[Recalcular alertas]
-M --> N([Fin])
+    classDef auto fill:#d8f3dc,stroke:#2b8a3e,color:#1b4332
+    classDef manual fill:#fff3bf,stroke:#b08900,color:#5f4b00
+    classDef dato fill:#d0ebff,stroke:#1971c2,color:#134a74
+    classDef decision fill:#fff0f6,stroke:#c2255c,color:#8a1a44
+    classDef nodo fill:#222222,stroke:#222222,color:#ffffff
+
+    subgraph JT["Carril: Jefe de taller"]
+        INI([Inicio]):::nodo --> J1[Realizar o recibir el conteo físico]:::manual
+        J1 --> J2[Acceder al ajuste de inventario]:::manual
+        D0{¿Carga de inventario inicial?}:::decision
+        D0 -- Sí --> J3[Seleccionar producto para la carga inicial]:::manual
+        J3 --> J4[Registrar cantidad física inicial<br/>y justificación «Inventario inicial»]:::manual
+        D0 -- No --> J5[Seleccionar producto a ajustar]:::manual
+        J5 --> J6[Registrar cantidad física contada<br/>y justificación]:::manual
+        J7[Revisar stock registrado, conteo y diferencia]:::manual
+        J8[Confirmar el ajuste]:::manual
+        J9[Corregir producto, conteo o justificación]:::manual --> J5
+        FIN([Fin]):::nodo
+    end
+
+    subgraph SYS["Carril: Sistema de inventario"]
+        S1[Obtener stock registrado<br/>y calcular la diferencia]:::auto
+        S2[Validar producto activo, cantidad no negativa<br/>y justificación completa]:::auto
+        D1{¿Datos válidos?}:::decision
+        S3[Mostrar error de validación]:::auto
+        S4[Registrar movimiento de ajuste con variación,<br/>stock anterior y posterior]:::auto
+        S5[Actualizar existencias de forma transaccional]:::auto
+        D2{¿Error al guardar?}:::decision
+        S6[Revertir y mantener existencias previas]:::auto
+        S7[Recalcular alertas y conservar trazabilidad]:::auto
+        S8[Mostrar confirmación]:::auto
+        OBJ[(Movimiento de ajuste<br/>con justificación)]:::dato
+    end
+
+    J2 --> D0
+    J4 --> S1
+    J6 --> S1
+    S1 --> S2 --> D1
+    D1 -- No --> S3 --> J9
+    D1 -- Sí --> J7 --> J8 --> S4 --> S5 --> D2
+    D2 -- Sí --> S6 --> J9
+    D2 -- No --> S7 --> S8 --> FIN
+    S4 -.-> OBJ
 ```
 
 ##### 11.2 Diagrama de Clases
@@ -1303,19 +1425,50 @@ realiza mediante CUN101.
 
 ```mermaid
 flowchart TD
-    A([Inicio]) --> B[Consultar alertas de bajo stock]
-    B --> C[Obtener productos activos]
-    C --> D[Comparar stock actual con stock mínimo]
-    D --> E{¿Stock menor o igual<br/>al mínimo?}
-E -- No --> F[No mostrar alerta]
-E -- Sí --> G[Mostrar alerta con proveedor<br/>y cantidad sugerida]
-G --> H[Revisar y decidir reposición]
-H --> I[Contactar al proveedor<br/>fuera del sistema]
-I --> J[Recibir productos]
-J --> K[Registrar entrada CUN201]
-K --> L[Actualizar stock; alertas<br/>se recalculan al consultar]
-L --> M([Fin])
-F --> M
+    classDef auto fill:#d8f3dc,stroke:#2b8a3e,color:#1b4332
+    classDef manual fill:#fff3bf,stroke:#b08900,color:#5f4b00
+    classDef dato fill:#d0ebff,stroke:#1971c2,color:#134a74
+    classDef decision fill:#fff0f6,stroke:#c2255c,color:#8a1a44
+    classDef nodo fill:#222222,stroke:#222222,color:#ffffff
+
+    subgraph JT["Carril: Jefe de taller"]
+        INI([Inicio]):::nodo --> J1[Abrir la consulta de bajo stock]:::manual
+        J2[Revisar alertas y decidir qué reponer]:::manual
+        D2{¿Reponer?}:::decision
+        J3[Postergar la reposición]:::manual
+        J4[Contactar al proveedor fuera del sistema]:::manual
+        J8[Revisar o actualizar el proveedor<br/>mediante CUN101]:::manual
+        J5[Verificar las cantidades recibidas]:::manual
+        J6[Registrar la entrada mediante CUN201<br/>con la cantidad efectivamente recibida]:::manual
+        J7[Revisar el resultado actualizado]:::manual
+        FIN([Fin]):::nodo
+    end
+
+    subgraph SYS["Carril: Sistema de inventario"]
+        S1[Obtener existencias de productos activos]:::auto
+        S2[Comparar stock actual con stock mínimo]:::auto
+        D1{¿Stock menor o igual al mínimo?}:::decision
+        S3[Informar que no hay productos en alerta]:::auto
+        S4[Mostrar alerta con proveedor principal<br/>y cantidad sugerida]:::auto
+        D3{¿Proveedor principal válido?}:::decision
+        S5[Indicar que no hay proveedor disponible]:::auto
+        S6[Actualizar stock; alertas se recalculan<br/>en la siguiente consulta]:::auto
+        OBJ[(Alerta de bajo stock<br/>vista derivada, no persistida)]:::dato
+    end
+
+    subgraph PROV["Carril: Proveedor (externo)"]
+        P1[Confirmar disponibilidad y condiciones<br/>fuera del sistema]:::manual
+        P2[Entregar los productos]:::manual
+    end
+
+    J1 --> S1 --> S2 --> D1
+    D1 -- No --> S3 --> FIN
+    D1 -- Sí --> S4 --> D3
+    D3 -- No --> S5 --> J8 --> S1
+    D3 -- Sí --> J2 --> D2
+    D2 -- No --> J3 --> FIN
+    D2 -- Sí --> J4 --> P1 --> P2 --> J5 --> J6 --> S6 --> J7 --> FIN
+    S4 -.-> OBJ
 ```
 
 ##### 11.2 Diagrama de Clases
@@ -1473,22 +1626,56 @@ generadas por CUN201, CUN202 y CUN203.
 
 ```mermaid
 flowchart TD
-    A([Inicio]) --> B[Acceder a consultas y reportes]
-    B --> C[Seleccionar tipo de consulta]
-    C --> D[Definir filtros]
-    D --> E{¿Filtros válidos?}
-E -- No --> F[Mostrar error]
-F --> D
-E -- Sí --> G[Consultar datos vigentes<br/>y movimientos confirmados]
-G --> H{¿Es valor estimado?}
-H -- Sí --> I[Calcular stock por costo<br/>de última compra]
-H -- No --> J[Preparar resultados]
-I --> J
-J --> K{¿Hay resultados?}
-K -- No --> L[Mostrar mensaje de consulta vacía]
-K -- Sí --> M[Mostrar resultados]
-L --> N([Fin])
-M --> N
+    classDef auto fill:#d8f3dc,stroke:#2b8a3e,color:#1b4332
+    classDef manual fill:#fff3bf,stroke:#b08900,color:#5f4b00
+    classDef dato fill:#d0ebff,stroke:#1971c2,color:#134a74
+    classDef decision fill:#fff0f6,stroke:#c2255c,color:#8a1a44
+    classDef nodo fill:#222222,stroke:#222222,color:#ffffff
+
+    subgraph USR["Carril: Jefe de taller o Mecánico"]
+        INI([Inicio]):::nodo --> U1[Acceder a consultas y reportes]:::manual
+        U2[Seleccionar tipo de consulta]:::manual
+        D0{¿Tipo de consulta?}:::decision
+        U3[Definir filtros de nombre, categoría,<br/>proveedor y estado de stock]:::manual
+        U4[Definir rango de fechas y tipo de movimiento]:::manual
+        U5[Abrir panel de resumen o filtrar<br/>por nivel de stock]:::manual
+        U6[Solicitar valor estimado]:::manual
+        U7[Seleccionar dashboard o estadísticas]:::manual
+        U8[Ajustar filtros y consultar de nuevo]:::manual
+        U9[Finalizar la consulta]:::manual --> FIN([Fin]):::nodo
+    end
+
+    subgraph SYS["Carril: Sistema de inventario"]
+        S0[Restringir acceso según el rol y mantener<br/>las vistas de reporte en solo lectura]:::auto
+        S1[Validar filtros y rango de fechas]:::auto
+        D1{¿Filtros válidos?}:::decision
+        S2[Mostrar error de filtros]:::auto
+        S3[Consultar datos vigentes<br/>y movimientos confirmados]:::auto
+        D2{¿Es valor estimado?}:::decision
+        S4[Calcular stock por costo de última compra]:::auto
+        S5[Identificar y excluir productos sin costo]:::auto
+        S6[Preparar resultados]:::auto
+        D3{¿Hay resultados?}:::decision
+        S7[Mostrar mensaje de consulta vacía]:::auto
+        S8[Mostrar resultados según el rol]:::auto
+        OBJ[(Reporte de valor<br/>exportable a PDF y Excel)]:::dato
+    end
+
+    U1 --> S0 --> U2 --> D0
+    D0 -- Productos o existencias --> U3 --> S1
+    D0 -- Movimientos --> U4 --> S1
+    D0 -- Alertas --> U5 --> S1
+    D0 -- Valor estimado --> U6 --> S1
+    D0 -- Dashboard o estadísticas --> U7 --> S1
+    S1 --> D1
+    D1 -- No --> S2 --> U8 --> S1
+    D1 -- Sí --> S3 --> D2
+    D2 -- Sí --> S4 --> S5 --> S6
+    D2 -- No --> S6
+    S6 --> D3
+    D3 -- No --> S7 --> U8
+    D3 -- Sí --> S8 --> U9
+    S8 -.-> OBJ
 ```
 
 ##### 11.2 Diagrama de Clases
@@ -1669,6 +1856,9 @@ controlado al resto del sistema.
 | RF502  | Gestionar usuarios                 | Permite al administrador del sistema registrar usuarios con rol de Jefe de taller o Mecánico, listarlos con filtros, editarlos, activarlos o desactivarlos y restablecer su contraseña; esta operación queda registrada en la auditoría. El rol de administrador lo crea el sistema al iniciar y no se asigna por registro. |
 | RF503  | Auditar movimientos                | Todo movimiento registra el usuario que lo realizó, la fecha y el stock anterior y posterior, de modo que la operación pueda reconstruirse. [RN208]                                                                                                                                                                         |
 | RF504  | Consultar auditoría de operaciones | Permite al administrador consultar el registro append-only de las operaciones, con el actor, el endpoint, el resultado y la fecha; la información es de solo lectura.                                                                                                                                                       |
+| RF505  | Cambiar contraseña en primer acceso | Obliga al usuario a reemplazar su contraseña temporal en el primer inicio de sesión antes de ejecutar cualquier otra operación; valida la contraseña actual y la política de RNF08, y solo se aplica una vez. **Planificado: no disponible en la versión actual.** [RNF08]                                                       |
+
+> **Nota:** RF505 describe una funcionalidad planificada. El sistema actual solo permite el restablecimiento de contraseña por parte del administrador (RF502, CUS003).
 
 ## 3.2 Lista de Requerimientos No Funcionales
 
@@ -1741,10 +1931,10 @@ flowchart TD
 ```mermaid
 flowchart LR
     subgraph SIS["Sistema de Gestión de Inventario"]
-        P1["P100<br/>Gestión de productos"]
-        P2["P200<br/>Gestión de inventario"]
-        P3["P300<br/>Control y abastecimiento"]
-        P4["P400<br/>Consultas y reportes"]
+        P1["P100<br/>Gestionar catálogo"]
+        P2["P200<br/>Gestionar movimientos"]
+        P3["P300<br/>Controlar existencias"]
+        P4["P400<br/>Analizar inventario"]
         SEG["Seguridad"]
     end
     SEG --> P1
@@ -1770,9 +1960,10 @@ relaciones de inclusión y extensión se muestran en los diagramas del apartado 
 | Caso de uso                 | Descripción                                                                                                                                                                         |
 |-----------------------------|-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
 | CUS001 – Iniciar sesión     | Valida el nombre de usuario, la contraseña y el estado de la cuenta, y emite una credencial de acceso con el rol del usuario.                                                       |
+| CUS002 – Cambiar contraseña en primer inicio de sesión | Obliga al usuario a cambiar su contraseña temporal en el primer acceso antes de usar el sistema. **Planificado: no disponible en la versión actual.**                     |
 | CUS003 – Gestionar usuarios | El administrador registra, lista, consulta, edita, activa o desactiva usuarios con rol de Jefe de taller o Mecánico, restablece contraseñas y consulta la auditoría de operaciones. |
 
-#### Paquete: P100 – Gestión de productos
+#### Paquete: P100 – Gestionar catálogo
 
 | Caso de uso                              | Descripción                                                                                                                                                                                                                                                               |
 |------------------------------------------|---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
@@ -1781,7 +1972,7 @@ relaciones de inclusión y extensión se muestran en los diagramas del apartado 
 | CUS103 – Gestionar categorías            | Registra y lista categorías con nombre único, sin distinguir mayúsculas, y descripción. Los productos solo se asocian a categorías activas.                                                                                                                               |
 | CUS104 – Gestionar proveedores           | Registra y lista proveedores con RUC único y datos de contacto; los proveedores vinculados a productos o movimientos se conservan.                                                                                                                                        |
 
-#### Paquete: P200 – Gestión de inventario
+#### Paquete: P200 – Gestionar movimientos
 
 | Caso de uso                                 | Descripción                                                                                                                                                                                                                  |
 |---------------------------------------------|------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
@@ -1790,14 +1981,14 @@ relaciones de inclusión y extensión se muestran en los diagramas del apartado 
 | CUS203 – Registrar ajuste de inventario     | Registra un ajuste con conteo físico y justificación obligatoria, calcula la diferencia y actualiza el stock conservando el movimiento para auditoría.                                                                       |
 | CUS204 – Consultar historial de movimientos | Consulta los movimientos de un rango de fechas con filtro opcional por tipo, paginados y con totales por tipo; muestra stock anterior, stock posterior, motivo y responsable. No admite filtros por producto ni por usuario. |
 
-#### Paquete: P300 – Control y abastecimiento
+#### Paquete: P300 – Controlar existencias
 
 | Caso de uso                              | Descripción                                                                                                                                 |
 |------------------------------------------|---------------------------------------------------------------------------------------------------------------------------------------------|
 | CUS301 – Configurar stock mínimo         | Define o modifica el stock mínimo de un producto; la situación de alerta se refleja de inmediato porque se calcula en cada consulta.        |
 | CUS302 – Consultar alertas de bajo stock | Muestra los productos activos con existencias iguales o inferiores al mínimo, con su stock actual, cantidad sugerida y proveedor principal. |
 
-#### Paquete: P400 – Consultas y reportes
+#### Paquete: P400 – Analizar inventario
 
 | Caso de uso                                      | Descripción                                                                                                                                                            |
 |--------------------------------------------------|------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
@@ -1810,13 +2001,13 @@ respectivamente; por eso no se especifican como casos de uso independientes.
 
 ### 3.3.5 Diagramas de Casos de Uso del Sistema por Paquete
 
-#### 3.3.5.1 Paquete P100 – Gestión de productos
+#### 3.3.5.1 Paquete P100 – Gestionar catálogo
 
 ```mermaid
 flowchart LR
     JT(["Jefe de taller"])
     MEC(["Mecánico"])
-    subgraph P100["P100 - Gestión de productos"]
+    subgraph P100["P100 - Gestionar catálogo"]
         CUS101(("CUS101<br/>Buscar producto"))
         CUS102(("CUS102<br/>Registrar y actualizar<br/>producto"))
         CUS103(("CUS103<br/>Gestionar categorías"))
@@ -1830,13 +2021,13 @@ flowchart LR
     CUS102 -. " «include» " .-> CUS101
 ```
 
-#### 3.3.5.2 Paquete P200 – Gestión de inventario
+#### 3.3.5.2 Paquete P200 – Gestionar movimientos
 
 ```mermaid
 flowchart LR
     JT(["Jefe de taller"])
     MEC(["Mecánico"])
-    subgraph P200["P200 - Gestión de inventario"]
+    subgraph P200["P200 - Gestionar movimientos"]
         CUS201(("CUS201<br/>Registrar entrada"))
         CUS202(("CUS202<br/>Registrar consumo"))
         CUS203(("CUS203<br/>Registrar ajuste"))
@@ -1844,6 +2035,7 @@ flowchart LR
     end
     CUS101(("CUS101<br/>Buscar producto (P100)"))
     JT --- CUS201
+    JT --- CUS202
     JT --- CUS203
     JT --- CUS204
     MEC --- CUS202
@@ -1852,13 +2044,12 @@ flowchart LR
     CUS203 -. " «include» " .-> CUS101
 ```
 
-#### 3.3.5.3 Paquete P300 – Control y abastecimiento
+#### 3.3.5.3 Paquete P300 – Controlar existencias
 
 ```mermaid
 flowchart LR
     JT(["Jefe de taller"])
-    MEC(["Mecánico"])
-    subgraph P300["P300 - Control y abastecimiento"]
+    subgraph P300["P300 - Controlar existencias"]
         CUS301(("CUS301<br/>Configurar stock mínimo"))
         CUS302(("CUS302<br/>Consultar alertas<br/>de bajo stock"))
     end
@@ -1866,13 +2057,13 @@ flowchart LR
     JT --- CUS302
 ```
 
-#### 3.3.5.4 Paquete P400 – Consultas y reportes
+#### 3.3.5.4 Paquete P400 – Analizar inventario
 
 ```mermaid
 flowchart LR
     JT(["Jefe de taller"])
     MEC(["Mecánico"])
-    subgraph P400["P400 - Consultas y reportes"]
+    subgraph P400["P400 - Analizar inventario"]
         CUS401(("CUS401<br/>Consultar existencias"))
         CUS402(("CUS402<br/>Reporte de movimientos"))
         CUS405(("CUS405<br/>Valor estimado"))
@@ -1891,9 +2082,11 @@ flowchart LR
     ADM(["Administrador del sistema"])
     subgraph SEG["Seguridad"]
         CUS001(("CUS001<br/>Iniciar sesión"))
+        CUS002(("CUS002<br/>Cambiar contraseña<br/>en primer acceso"))
         CUS003(("CUS003<br/>Gestionar usuarios"))
     end
     USR --- CUS001
+    USR --- CUS002
     ADM --- CUS003
 ```
 
@@ -1920,6 +2113,7 @@ sin afectar la operación básica del inventario.
 | CUS402 – Generar reporte de movimientos          | Secundario    |
 | CUS405 – Consultar valor estimado del inventario | Secundario    |
 | CUS001 – Iniciar sesión                          | Opcional      |
+| CUS002 – Cambiar contraseña en primer acceso     | Opcional (planificado) |
 | CUS003 – Gestionar usuarios                      | Opcional      |
 
 ### 3.3.7 Ciclos de Desarrollo de los Casos de Uso
@@ -1931,7 +2125,7 @@ incorpora los reportes ampliados y las funciones de seguridad, que pueden constr
 | Ciclo                        | Casos de uso                                                                           |
 |------------------------------|----------------------------------------------------------------------------------------|
 | **Ciclo 0 (núcleo central)** | CUS101, CUS102, CUS103, CUS104, CUS201, CUS202, CUS203, CUS204, CUS301, CUS302, CUS401 |
-| **Ciclo 1**                  | CUS402, CUS405, CUS001, CUS003                                                         |
+| **Ciclo 1**                  | CUS402, CUS405, CUS001, CUS003; CUS002 queda previsto para una entrega posterior       |
 
 ---
 
@@ -2070,6 +2264,15 @@ se desarrolla en las ECUS.
 | Caso de uso asociado: | — |
 | Resumen: | Valida credenciales y emite el acceso según el rol. |
 | Clasificación: | Opcional |
+
+| Campo | Valor |
+|---|---|
+| Caso de uso: | CUS002 – Cambiar contraseña en primer inicio de sesión |
+| Actor(es): | Usuario (Jefe de taller, Mecánico) |
+| Propósito: | Cumplir la política de contraseña inicial |
+| Caso de uso asociado: | CUS001 |
+| Resumen: | Fuerza el cambio de la contraseña temporal en el primer acceso; planificado, no disponible actualmente. |
+| Clasificación: | Opcional (planificado) |
 
 | Campo | Valor |
 |---|---|
@@ -3114,8 +3317,9 @@ La sesión queda iniciada con un token JWT y el sistema aplica las opciones perm
 
 **9. Puntos de extensión**
 
-Si el usuario olvidó su contraseña, debe solicitar al administrador del sistema que la restablezca. Si la cuenta está
-inactiva, el acceso se deniega.
+Si el usuario inicia sesión con una contraseña temporal, el caso se extiende a CUS002 (planificado) para el cambio
+obligatorio en el primer acceso. Si olvidó su contraseña, debe solicitar al administrador del sistema que la restablezca
+(CUS003). Si la cuenta está inactiva, el acceso se deniega.
 
 **10. Requerimientos especiales**
 
@@ -3144,7 +3348,86 @@ el acceso de cuentas inactivas (RNF07, RNF08).
 
 ---
 
-#### 3.3.8.16 ECUS: CUS003 – Gestionar usuarios
+#### 3.3.8.16 ECUS: CUS002 – Cambiar contraseña en primer inicio de sesión
+
+> **Alcance actual:** caso planificado; no disponible en la versión actual. Se documenta para su futura implementación.
+
+**1. Actores:** Usuario (Jefe de taller o Mecánico).
+
+**2. Propósito:** Cumplir la política de seguridad obligando al usuario a reemplazar su contraseña temporal en el primer
+inicio de sesión, antes de acceder a cualquier otra operación.
+
+**3. Breve descripción**
+
+El administrador asigna una contraseña temporal al registrar la cuenta (CUS003). En el primer inicio de sesión, el
+sistema detecta que el cambio está pendiente y solicita la contraseña temporal junto con la nueva. Valida la contraseña
+actual y la política de contraseñas, guarda la nueva cifrada y habilita el resto de operaciones. Una vez realizado, el
+usuario **no podrá cambiar su contraseña en cualquier momento**: la única vía posterior será el restablecimiento que
+hace el administrador mediante CUS003.
+
+**4. Flujo básico de eventos**
+
+1. El usuario inicia sesión con su usuario y la contraseña temporal (CUS001).
+2. El sistema comprueba que el cambio de contraseña está pendiente y limita la sesión a esta operación.
+3. El sistema solicita la contraseña temporal y la nueva contraseña.
+4. El usuario confirma ambas contraseñas.
+5. El sistema valida la contraseña temporal y la política definida en RNF08.
+6. El sistema guarda la nueva contraseña cifrada con hash y sal y registra el cambio como realizado.
+7. El sistema habilita las operaciones permitidas según el rol del usuario.
+
+**5. Subflujos**
+
+**5.1 Registrar el cambio.** El usuario ingresa la contraseña temporal, escribe la nueva contraseña dos veces y confirma;
+el sistema valida ambas antes de persistir el cambio.
+
+**6. Flujos alternativos**
+
+- **6.1 Contraseña temporal incorrecta:** el sistema muestra un error genérico, no realiza el cambio y permite
+  reintentar sin cerrar la sesión.
+- **6.2 Nueva contraseña inválida:** si no cumple la política de RNF08, el sistema indica el requisito y el usuario
+  vuelve al paso 4.
+- **6.3 Intento de acceder a otra operación:** mientras el cambio esté pendiente, el sistema bloquea cualquier otra
+  función y redirige al usuario a este caso de uso.
+- **6.4 Cambio ya realizado:** si la cuenta no tiene el cambio pendiente, el sistema no ofrece esta operación y el
+  usuario debe solicitar el restablecimiento al administrador (CUS003).
+
+**7. Precondiciones**
+
+El usuario está autenticado, la cuenta está activa y la contraseña temporal fue asignada por el administrador.
+
+**8. Poscondiciones**
+
+La contraseña queda actualizada y almacenada cifrada; el indicador de cambio pendiente se desactiva y el usuario accede
+al resto de funciones según su rol. El cambio se registra en la auditoría.
+
+**9. Puntos de extensión**
+
+Después del cambio, el usuario continúa con las operaciones de su rol (CUS001). Para cambiar la contraseña más adelante,
+el administrador aplica CUS003.
+
+**10. Requerimientos especiales**
+
+El cambio es obligatorio y solo en el primer inicio de sesión; no existe cambio libre en cualquier momento; la
+contraseña se almacena con hash y sal (RNF08); la operación queda auditada (RF504). El caso está planificado y aún no se
+encuentra disponible en la versión actual.
+
+**11. Información adicional**
+
+1. **Captura del sistema — Cambio obligatorio de contraseña** (`/cambiar-password`)
+
+   > [Captura pendiente de inserción]
+
+   Formulario con contraseña temporal y nueva contraseña, con la política de validación visible.
+
+2. **Captura del sistema — Bloqueo de operaciones** (`/dashboard`)
+
+   > [Captura pendiente de inserción]
+
+   Aviso que indica al usuario que debe completar el cambio antes de usar el sistema.
+
+---
+
+#### 3.3.8.17 ECUS: CUS003 – Gestionar usuarios
 
 **1. Actores:** Administrador del sistema.
 
@@ -3519,6 +3802,7 @@ ni acceso directo a la persistencia.
 | CI_ReporteMovimientos   | Filtros y vista previa del reporte de movimientos                      | CUS402        |
 | CI_ValorInventario      | Detalle, total y exportación del valor estimado del inventario         | CUS405        |
 | CI_Login                | Formulario de autenticación                                            | CUS001        |
+| CI_CambiarPassword      | Formulario de cambio obligatorio de contraseña en el primer acceso     | CUS002 (planificado) |
 | CI_Usuarios             | Listado, alta, edición, activación y reseteo de contraseña de usuarios | CUS003        |
 | CI_Auditoria            | Consulta del registro de auditoría de operaciones                      | CUS003, RF504 |
 
@@ -3546,6 +3830,7 @@ de datos.
 | CC_GenerarReporte        | Generar el reporte de movimientos                                               | CUS402        |
 | CC_CalcularValor         | Calcular y exportar el valor estimado del inventario                            | CUS405        |
 | CC_Autenticar            | Validar credenciales, emitir el token JWT y cargar el rol                       | CUS001        |
+| CC_CambiarPassword       | Validar la contraseña temporal y persistir la nueva con hash y sal               | CUS002 (planificado) |
 | CC_GestionarUsuarios     | Registrar, listar, editar, activar, desactivar y restablecer contraseñas        | CUS003        |
 | CC_ConsultarAuditoria    | Consultar las operaciones registradas                                           | CUS003, RF504 |
 
@@ -3614,6 +3899,7 @@ flowchart LR
     JT --- CUS103
     JT --- CUS104
     JT --- CUS201
+    JT --- CUS202
     JT --- CUS203
     JT --- CUS204
     JT --- CUS301
@@ -3629,7 +3915,7 @@ flowchart LR
 
 El diagrama muestra el núcleo central del sistema y las relaciones de inclusión hacia la búsqueda de productos. El Jefe
 de taller concentra la administración y las consultas; el Mecánico participa en el consumo y en la consulta de
-existencias y alertas. Los casos de reportes y seguridad se incorporan en el Ciclo 1 y no forman parte de este núcleo.
+existencias. Los casos de reportes y seguridad se incorporan en el Ciclo 1 y no forman parte de este núcleo.
 
 ## 4.3 Vista General
 
@@ -5202,6 +5488,7 @@ classDiagram
     class CI_FormularioCategoria
     class CI_SeleccionUnidades
     class CI_Login
+    class CI_CambiarPassword
     class CI_Usuarios
     class CI_Auditoria
 
@@ -5219,6 +5506,7 @@ classDiagram
     class CC_GenerarReporte
     class CC_CalcularValor
     class CC_Autenticar
+    class CC_CambiarPassword
     class CC_GestionarUsuarios
     class CC_ConsultarUnidades
     class CC_ConsultarAuditoria
@@ -5248,6 +5536,7 @@ classDiagram
     CI_ReporteMovimientos --> CC_GenerarReporte
     CI_ValorInventario --> CC_CalcularValor
     CI_Login --> CC_Autenticar
+    CI_CambiarPassword --> CC_CambiarPassword
     CI_Usuarios --> CC_GestionarUsuarios
     CI_Auditoria --> CC_ConsultarAuditoria
     CI_SeleccionUnidades --> CC_ConsultarUnidades
@@ -5275,6 +5564,7 @@ classDiagram
     CC_CalcularValor --> CE_Producto
     CC_Autenticar --> CE_Usuario
     CC_Autenticar --> CE_Rol
+    CC_CambiarPassword --> CE_Usuario
     CC_GestionarUsuarios --> CE_Usuario
     CC_GestionarUsuarios --> CE_Rol
     CC_ConsultarAuditoria --> CE_AuditoriaOperacion
@@ -5673,7 +5963,8 @@ y una columna sin marcas indica un caso de uso que no se justifica en el modelo.
 codifican de A01 a A44 a partir de los apartados 11.3 de las especificaciones de los casos de uso del negocio (sección
 2.2); la actividad A15 aparece en tres casos de uso porque la recalculación de alertas es compartida. En las matrices
 6.3.2 y 6.3.3 las columnas se identifican por el número del caso de uso del sistema (por ejemplo, 102 equivale a
-CUS102).
+CUS102). El caso **CUS002 (cambiar contraseña en primer acceso)** está planificado y todavía no se incluye en estas
+matrices; su requerimiento RF505 queda registrado en la sección 3.1 hasta que se implemente.
 
 ### 6.3.1 Matriz CU del Negocio vs. Actividades del Negocio a Automatizar
 
