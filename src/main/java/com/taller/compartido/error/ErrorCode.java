@@ -8,11 +8,13 @@ public enum ErrorCode {
     VALIDATION_ERROR(HttpStatus.BAD_REQUEST, "La petición contiene campos no válidos"),
     INVALID_ROLE(HttpStatus.BAD_REQUEST, "El rol indicado no es válido"),
     INVALID_CREDENTIALS(HttpStatus.UNAUTHORIZED, "Usuario o contraseña incorrectos"),
+    PASSWORD_ACTUAL_INVALIDA(HttpStatus.BAD_REQUEST, "La contraseña actual no es correcta"),
     UNAUTHORIZED(HttpStatus.UNAUTHORIZED, "Falta el token de autenticación"),
     TOKEN_EXPIRED(HttpStatus.UNAUTHORIZED, "El token ha expirado"),
     TOKEN_INVALID(HttpStatus.UNAUTHORIZED, "El token de autenticación no es válido"),
     ACCOUNT_DISABLED(HttpStatus.UNAUTHORIZED, "La cuenta está desactivada"),
     FORBIDDEN(HttpStatus.FORBIDDEN, "No tiene permisos para realizar esta acción"),
+    CAMBIO_PASSWORD_PENDIENTE(HttpStatus.FORBIDDEN, "Debe cambiar su contraseña antes de continuar"),
     NOT_FOUND(HttpStatus.NOT_FOUND, "El recurso solicitado no existe"),
     METHOD_NOT_ALLOWED(HttpStatus.METHOD_NOT_ALLOWED, "El método HTTP no está soportado para este endpoint"),
     USER_ALREADY_EXISTS(HttpStatus.CONFLICT, "Ya existe un usuario con ese username"),
@@ -46,6 +48,7 @@ public enum ErrorCode {
             case "TOKEN_EXPIRED" -> TOKEN_EXPIRED;
             case "TOKEN_INVALID" -> TOKEN_INVALID;
             case "ACCOUNT_DISABLED" -> ACCOUNT_DISABLED;
+            case "CAMBIO_PASSWORD_PENDIENTE" -> CAMBIO_PASSWORD_PENDIENTE;
             default -> UNAUTHORIZED;
         };
     }

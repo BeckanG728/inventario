@@ -40,12 +40,14 @@ Todos los errores controlados (excepciones de dominio, validación y seguridad) 
 | 400  | `VALIDATION_ERROR`         | `MissingServletRequestParameterException`                                   | Falta un parámetro obligatorio de consulta (incluye `details`)                    |
 | 400  | `VALIDATION_ERROR`         | `IllegalArgumentException`                                                  | Regla de negocio incumplida en un servicio                                       |
 | 400  | `INVALID_ROLE`             | `InvalidRoleException`                                                      | Rol inexistente o intento de registrar `ADMIN`                                   |
+| 400  | `PASSWORD_ACTUAL_INVALIDA` | `PasswordActualIncorrectaException`                                         | Contraseña actual incorrecta en `/api/auth/cambiar-password` (no cierra la sesión) |
 | 401  | `INVALID_CREDENTIALS`      | `InvalidCredentialsException`                                               | Usuario o contraseña incorrectos en `/api/auth/login`                            |
 | 401  | `UNAUTHORIZED`             | `TokenAuthenticationEntryPoint`                                             | Petición a endpoint protegido sin cabecera `Authorization: Bearer`               |
 | 401  | `TOKEN_EXPIRED`            | `JwtAuthFilter` (`ExpiredJwtException`)                                     | Token expirado                                                                   |
 | 401  | `TOKEN_INVALID`            | `JwtAuthFilter` (`JwtException`, `IllegalArgumentException`, usuario no encontrado) | Token malformado, firma inválida o usuario del `sub` inexistente         |
 | 401  | `ACCOUNT_DISABLED`         | `JwtAuthFilter` (`usuario.isEnabled() == false`)                            | Usuario inactivo con token válido                                                |
 | 403  | `FORBIDDEN`                | `accessDeniedHandler` de `SecurityConfig`                                   | Rol sin permiso: regla de `SecurityConfig` (incluye `ADMIN` en endpoints de consulta y `MECANICO` en dashboard/reportes) o `@PreAuthorize` |
+| 403  | `CAMBIO_PASSWORD_PENDIENTE`| `JwtAuthFilter` (`cambioPasswordPendiente == true`)                          | Cuenta con cambio de contraseña obligatorio pendiente; solo se permite `/api/auth/cambiar-password` |
 | 404  | `NOT_FOUND`                | `ProductoNotFoundException`                                                 | Producto inexistente (o inactivo, en operaciones que exigen producto activo)     |
 | 404  | `NOT_FOUND`                | `UsuarioNotFoundException`                                                  | Usuario inexistente en los endpoints de mantenimiento                            |
 | 404  | `NOT_FOUND`                | `NoResourceFoundException`                                                  | Ruta inexistente (con token válido; sin token responde 401)                      |

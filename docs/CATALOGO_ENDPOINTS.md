@@ -30,6 +30,7 @@ y [REQUISITOS_FUNCIONALES.md](REQUISITOS_FUNCIONALES.md).
 |-----------------|--------|--------------------------------------|:-----:|:-----------:|:--------:|:-------:|
 | Seguridad       | POST   | `/api/auth/register`                 |  ✅   |     ❌      |    ❌    |    —    |
 | Seguridad       | POST   | `/api/auth/login`                    |   —   |      —      |    —     |   ✅    |
+| Seguridad       | POST   | `/api/auth/cambiar-password`         |  ✅   |     ✅      |    ✅    |    —    |
 | Seguridad       | GET    | `/api/usuarios`                      |  ✅   |     ❌      |    ❌    |    —    |
 | Seguridad       | GET    | `/api/usuarios/{id}`                 |  ✅   |     ❌      |    ❌    |    —    |
 | Seguridad       | PUT    | `/api/usuarios/{id}`                 |  ✅   |     ❌      |    ❌    |    —    |
@@ -80,12 +81,14 @@ Registra un usuario con rol `JEFE_TALLER` o `MECANICO`. El rol `ADMIN` está pro
 | `username` | string | Sí          | 3–20 caracteres; solo letras, números y `_`                              |
 | `password` | string | Sí          | Mínimo 8 caracteres; al menos una mayúscula y un número                  |
 | `role`     | string | Sí          | Solo letras mayúsculas y `_`; valores válidos: `JEFE_TALLER`, `MECANICO` |
+| `cambioPasswordPendiente` | boolean | No | Default `true` si se omite; `false` la fija como contraseña definitiva |
 
 ```json
 {
   "username": "jefe_taller1",
   "password": "Password123",
-  "role": "JEFE_TALLER"
+  "role": "JEFE_TALLER",
+  "cambioPasswordPendiente": true
 }
 ```
 
@@ -131,17 +134,43 @@ Autentica un usuario y emite un JWT.
   "tokenType": "Bearer",
   "expiresIn": 3600,
   "userId": 5,
-  "role": "JEFE_TALLER"
+  "role": "JEFE_TALLER",
+  "cambioPasswordPendiente": false
 }
 ```
 
-`expiresIn` se expresa en segundos y proviene de `JWT_EXPIRACION_SEGUNDOS`.
+`expiresIn` se expresa en segundos y proviene de `JWT_EXPIRACION_SEGUNDOS`. `cambioPasswordPendiente` informa al cliente de que debe pasar por `/api/auth/cambiar-password` antes de usar cualquier otra operación; el backend bloquea el resto de endpoints con `403 CAMBIO_PASSWORD_PENDIENTE`.
 
 - **Errores:** `400 VALIDATION_ERROR`, `401 INVALID_CREDENTIALS`, `429 RATE_LIMIT_EXCEEDED` (con `Retry-After`).
 
 ---
 
-### 3.3 Mantenimiento de usuarios
+### 3.3 POST `/api/auth/cambiar-password`
+
+Reemplaza la contraseña temporal del propio usuario autenticado. Es la única operación permitida mientras `cambioPasswordPendiente` está en `true`, además del propio login.
+
+- **Acceso:** autenticado (cualquier rol)
+- **Body:**
+
+| Campo           | Tipo   | Obligatorio | Validación                                                              |
+|-----------------|--------|-------------|-------------------------------------------------------------------------|
+| `passwordActual` | string | Sí          | No vacío; se compara con el hash almacenado                             |
+| `nuevaPassword`  | string | Sí          | Mínimo 8 caracteres; al menos una mayúscula y un número                 |
+
+```json
+{
+  "passwordActual": "Password123",
+  "nuevaPassword": "NuevaClave456"
+}
+```
+
+- **Respuesta 200 OK:** un `LoginResponse` con `cambioPasswordPendiente: false` y un JWT nuevo. El `versionSesion` se incrementa, por lo que los tokens emitidos antes dejan de ser válidos.
+- **Errores:** `400 VALIDATION_ERROR`, `400 PASSWORD_ACTUAL_INVALIDA`, `401 UNAUTHORIZED` / `TOKEN_EXPIRED` / `TOKEN_INVALID`, `403 CAMBIO_PASSWORD_PENDIENTE` si se intenta cualquier otra ruta con el cambio pendiente.
+- La operación queda registrada por `AuditoriaInterceptor` como `AUTENTICACION`.
+
+---
+
+### 3.4 Mantenimiento de usuarios
 
 Todos los endpoints de esta sección requieren `ADMIN`. Las respuestas nunca incluyen el hash de la contraseña.
 
@@ -189,15 +218,15 @@ No se puede desactivar ni cambiar de rol al último `ADMIN` activo: responde `40
 
 #### PATCH `/api/usuarios/{id}/password`
 
-Restablece la contraseña. La nueva contraseña debe tener al menos 8 caracteres, una mayúscula y un número. Responde el `UsuarioResponse` actualizado.
+Restablece la contraseña. La nueva contraseña debe tener al menos 8 caracteres, una mayúscula y un número. El campo opcional `cambioPasswordPendiente` (default `true`) permite al ADMIN fijarla como definitiva con `false`. El endpoint incrementa `versionSesion`, por lo que cierra las sesiones/tokens anteriores del usuario. Responde el `UsuarioResponse` actualizado.
 
 ```json
-{ "password": "NuevaPass123" }
+{ "password": "NuevaPass123", "cambioPasswordPendiente": true }
 ```
 
 - **Errores:** `400 VALIDATION_ERROR`, `401`, `403 FORBIDDEN`, `404 NOT_FOUND`.
 
-### 3.4 GET `/api/auditoria`
+### 3.5 GET `/api/auditoria`
 
 Consulta paginada y solo lectura de los asientos de auditoría. Requiere `ADMIN`.
 

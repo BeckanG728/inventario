@@ -94,7 +94,7 @@ class UsuarioServiceImplTest {
         when(passwordEncoder.encode("Pass123!")).thenReturn("hash-bcrypt");
         when(userMapper.toUsuarioResponse(usuario)).thenReturn(respuesta(usuario, "MECANICO"));
 
-        service.resetPassword(2L, new ResetPasswordRequest("Pass123!"));
+        service.resetPassword(2L, new ResetPasswordRequest("Pass123!", null));
 
         assertEquals("hash-bcrypt", usuario.getPassword());
         verify(passwordEncoder).encode("Pass123!");

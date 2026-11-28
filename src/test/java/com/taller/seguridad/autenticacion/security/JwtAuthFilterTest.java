@@ -89,7 +89,7 @@ class JwtAuthFilterTest {
         when(jwtUtil.parse("old-token")).thenReturn(claims);
         when(jwtUtil.extractUserId(claims)).thenReturn(1L);
         when(usuarioDetailsService.loadUserByUserID(1L))
-                .thenReturn(new DetallesUsuario(1L, "carlos", "hashed", true, "MECANICO", 2L));
+                .thenReturn(new DetallesUsuario(1L, "carlos", "hashed", true, "MECANICO", 2L, false));
 
         filter.doFilter(request, response, filterChain);
 
@@ -155,6 +155,44 @@ class JwtAuthFilterTest {
     }
 
     private DetallesUsuario detalles(Long id, boolean activo) {
-        return new DetallesUsuario(id, "carlos", "hashed", activo, "MECANICO", 0L);
+        return new DetallesUsuario(id, "carlos", "hashed", activo, "MECANICO", 0L, false);
+    }
+
+    private DetallesUsuario detallesConCambioPendiente() {
+        return new DetallesUsuario(1L, "carlos", "hashed", true, "MECANICO", 0L, true);
+    }
+
+    private void stubTokenValido() {
+        Claims claims = Jwts.claims().subject("1").build();
+        when(jwtUtil.parse("good-token")).thenReturn(claims);
+        when(jwtUtil.extractUserId(claims)).thenReturn(1L);
+    }
+
+    @Test
+    void cambioPasswordPendiente_bloqueaOtrasRutas() throws Exception {
+        request.addHeader("Authorization", "Bearer good-token");
+        request.setRequestURI("/api/productos");
+        stubTokenValido();
+        when(usuarioDetailsService.loadUserByUserID(1L)).thenReturn(detallesConCambioPendiente());
+
+        filter.doFilter(request, response, filterChain);
+
+        assertNull(SecurityContextHolder.getContext().getAuthentication());
+        assertEquals(TokenAuthenticationEntryPoint.CAMBIO_PASSWORD_PENDIENTE,
+                request.getAttribute(TokenAuthenticationEntryPoint.JWT_ERROR_ATTRIBUTE));
+    }
+
+    @Test
+    void cambioPasswordPendiente_permiteLaRutaDeCambio() throws Exception {
+        request.addHeader("Authorization", "Bearer good-token");
+        request.setRequestURI("/api/auth/cambiar-password");
+        stubTokenValido();
+        when(usuarioDetailsService.loadUserByUserID(1L)).thenReturn(detallesConCambioPendiente());
+
+        filter.doFilter(request, response, filterChain);
+
+        assertNotNull(SecurityContextHolder.getContext().getAuthentication());
+        assertNull(request.getAttribute(TokenAuthenticationEntryPoint.JWT_ERROR_ATTRIBUTE));
+        verify(filterChain).doFilter(request, response);
     }
 }

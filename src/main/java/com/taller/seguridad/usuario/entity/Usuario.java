@@ -36,6 +36,9 @@ public class Usuario {
     @Column(name = "version_sesion", nullable = false)
     private long versionSesion;
 
+    @Column(name = "cambio_password_pendiente", nullable = false)
+    private boolean cambioPasswordPendiente = true;
+
     @ManyToOne(fetch = FetchType.EAGER, optional = false)
     @JoinColumn(name = "rol_id", nullable = false)
     private Rol rol;

@@ -12,6 +12,8 @@ public record ResetPasswordRequest(
                 regexp = "^(?=.*[A-Z])(?=.*\\d).+$",
                 message = "La contraseña debe contener al menos una mayúscula y un número"
         )
-        String password
+        String password,
+
+        Boolean cambioPasswordPendiente
 ) {
 }

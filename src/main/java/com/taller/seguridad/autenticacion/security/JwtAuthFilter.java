@@ -23,6 +23,9 @@ import java.io.IOException;
 @Slf4j
 public class JwtAuthFilter extends OncePerRequestFilter {
 
+    private static final String RUTA_LOGIN = "/api/auth/login";
+    private static final String RUTA_CAMBIO_PASSWORD = "/api/auth/cambiar-password";
+
     private final JwtUtil jwtUtil;
     private final UsuarioDetailsService usuarioDetailsService;
 
@@ -48,6 +51,11 @@ public class JwtAuthFilter extends OncePerRequestFilter {
                 if (!detalles.isEnabled()) {
                     log.warn("Usuario inactivo — URI: {}", request.getRequestURI());
                     reject(request, TokenAuthenticationEntryPoint.ACCOUNT_DISABLED);
+                } else if (detalles.cambioPasswordPendiente()
+                        && !RUTA_LOGIN.equals(request.getRequestURI())
+                        && !RUTA_CAMBIO_PASSWORD.equals(request.getRequestURI())) {
+                    log.warn("Cambio de contraseña pendiente — URI: {}", request.getRequestURI());
+                    reject(request, TokenAuthenticationEntryPoint.CAMBIO_PASSWORD_PENDIENTE);
                 } else if (versionSesion(claims) != detalles.versionSesion()) {
                     reject(request, TokenAuthenticationEntryPoint.TOKEN_INVALID);
                 } else {

@@ -1,5 +1,6 @@
 package com.taller.seguridad.autenticacion.service.impl;
 
+import com.taller.seguridad.autenticacion.dto.request.CambiarPasswordRequest;
 import com.taller.seguridad.autenticacion.dto.request.LoginRequest;
 import com.taller.seguridad.autenticacion.dto.request.RegisterRequest;
 import com.taller.seguridad.autenticacion.dto.response.LoginResponse;
@@ -13,7 +14,9 @@ import com.taller.seguridad.usuario.repository.UsuarioRepository;
 import com.taller.seguridad.autenticacion.service.AuthService;
 import com.taller.seguridad.exception.InvalidCredentialsException;
 import com.taller.seguridad.exception.InvalidRoleException;
+import com.taller.seguridad.exception.PasswordActualIncorrectaException;
 import com.taller.seguridad.exception.UserAlreadyExistsException;
+import com.taller.seguridad.exception.UsuarioNotFoundException;
 import com.taller.seguridad.autenticacion.security.DetallesUsuario;
 import com.taller.seguridad.autenticacion.security.JwtUtil;
 import lombok.RequiredArgsConstructor;
@@ -50,8 +53,10 @@ public class AuthServiceImpl implements AuthService {
         Rol rol = rolRepository.findByNombre(role.name())
                 .orElseThrow(() -> new IllegalStateException("Rol no configurado: " + role.name()));
 
-        Usuario saved = usuarioRepository.save(
-                new Usuario(username, passwordEncoder.encode(request.password()), rol));
+        Usuario usuario = new Usuario(username, passwordEncoder.encode(request.password()), rol);
+        usuario.setCambioPasswordPendiente(
+                request.cambioPasswordPendiente() == null || request.cambioPasswordPendiente());
+        Usuario saved = usuarioRepository.save(usuario);
 
         return userMapper.toRegisterResponse(saved);
     }
@@ -73,6 +78,25 @@ public class AuthServiceImpl implements AuthService {
         String token = jwtUtil.generateToken(detalles.id(), detalles.role(), detalles.username(), detalles.versionSesion());
 
         return userMapper.toLoginResponse(detalles, token, jwtUtil.getExpirationSeconds());
+    }
+
+    @Override
+    @Transactional
+    public LoginResponse cambiarPassword(Long userId, CambiarPasswordRequest request) {
+        Usuario usuario = usuarioRepository.findByIdForUpdate(userId)
+                .orElseThrow(() -> new UsuarioNotFoundException(userId));
+
+        if (!passwordEncoder.matches(request.passwordActual(), usuario.getPassword())) {
+            throw new PasswordActualIncorrectaException("La contraseña actual no es correcta");
+        }
+
+        usuario.setPassword(passwordEncoder.encode(request.nuevaPassword()));
+        usuario.setCambioPasswordPendiente(false);
+        usuario.setVersionSesion(Math.incrementExact(usuario.getVersionSesion()));
+
+        String token = jwtUtil.generateToken(usuario.getId(), usuario.getRol().getNombre(),
+                usuario.getUsername(), usuario.getVersionSesion());
+        return userMapper.toLoginResponse(usuario, token, jwtUtil.getExpirationSeconds());
     }
 
     /**

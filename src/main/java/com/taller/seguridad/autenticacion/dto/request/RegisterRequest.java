@@ -27,6 +27,8 @@ public record RegisterRequest(
                 regexp = "^[A-Z_]+$",
                 message = "Formato de rol invalido. Solo se admiten letras mayusculas y guion bajo."
         )
-        String role
+        String role,
+
+        Boolean cambioPasswordPendiente
 ) {
 }

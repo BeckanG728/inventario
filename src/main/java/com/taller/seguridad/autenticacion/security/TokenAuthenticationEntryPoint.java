@@ -19,6 +19,7 @@ public class TokenAuthenticationEntryPoint implements AuthenticationEntryPoint {
     public static final String TOKEN_EXPIRED = "TOKEN_EXPIRED";
     public static final String TOKEN_INVALID = "TOKEN_INVALID";
     public static final String ACCOUNT_DISABLED = "ACCOUNT_DISABLED";
+    public static final String CAMBIO_PASSWORD_PENDIENTE = "CAMBIO_PASSWORD_PENDIENTE";
 
     private final ErrorResponseWriter errorResponseWriter;
 

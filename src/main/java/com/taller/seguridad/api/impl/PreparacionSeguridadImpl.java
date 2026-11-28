@@ -38,8 +38,9 @@ public class PreparacionSeguridadImpl implements PreparacionSeguridad {
                     Rol rol = rolRepository.findByNombre(rolNombre)
                             .orElseThrow(() -> new IllegalStateException(
                                     "FATAL: el rol " + rolNombre + " no existe, revisar migración V1"));
-                    var guardado = usuarioRepository.save(
-                            new Usuario(nombre, passwordEncoder.encode(password), rol));
+                    Usuario usuario = new Usuario(nombre, passwordEncoder.encode(password), rol);
+                    usuario.setCambioPasswordPendiente(false);
+                    var guardado = usuarioRepository.save(usuario);
                     return new UsuarioDemo(guardado.getId(), guardado.getUsername());
                 });
     }
