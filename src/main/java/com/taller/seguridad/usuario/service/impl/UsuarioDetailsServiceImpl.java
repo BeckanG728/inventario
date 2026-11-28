@@ -35,6 +35,7 @@ public class UsuarioDetailsServiceImpl implements UsuarioDetailsService {
                 usuario.getPassword(),
                 usuario.isActivo(),
                 usuario.getRol().getNombre(),
-                usuario.getVersionSesion());
+                usuario.getVersionSesion(),
+                usuario.isCambioPasswordPendiente());
     }
 }

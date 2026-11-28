@@ -21,6 +21,7 @@ public interface UserMapper {
     @Mapping(source = "usuario.rol.nombre", target = "role")
     @Mapping(source = "token", target = "token")
     @Mapping(source = "expiresIn", target = "expiresIn")
+    @Mapping(source = "usuario.cambioPasswordPendiente", target = "cambioPasswordPendiente")
     @Mapping(constant = "Bearer", target = "tokenType")
     LoginResponse toLoginResponse(Usuario usuario, String token, long expiresIn);
 
@@ -28,6 +29,7 @@ public interface UserMapper {
     @Mapping(source = "detalles.role", target = "role")
     @Mapping(source = "token", target = "token")
     @Mapping(source = "expiresIn", target = "expiresIn")
+    @Mapping(source = "detalles.cambioPasswordPendiente", target = "cambioPasswordPendiente")
     @Mapping(constant = "Bearer", target = "tokenType")
     LoginResponse toLoginResponse(DetallesUsuario detalles, String token, long expiresIn);
 }

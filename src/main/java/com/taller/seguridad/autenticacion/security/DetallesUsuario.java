@@ -19,7 +19,8 @@ public record DetallesUsuario(
         String passwordHash,
         boolean activo,
         String role,
-        long versionSesion
+        long versionSesion,
+        boolean cambioPasswordPendiente
 ) implements UserDetails {
 
     @Override

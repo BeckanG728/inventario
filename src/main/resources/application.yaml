@@ -22,6 +22,8 @@ server:
   port: ${SERVER_PORT}
   forward-headers-strategy: none
 
+cors:
+  origenes: ${CORS_ORIGENES:http://localhost:4200}
 
 jwt:
   expiration: ${JWT_EXPIRACION_SEGUNDOS}

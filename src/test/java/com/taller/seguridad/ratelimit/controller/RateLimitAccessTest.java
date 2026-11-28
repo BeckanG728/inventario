@@ -66,7 +66,7 @@ class RateLimitAccessTest {
 
     @BeforeEach
     void setUp() {
-        when(authService.login(any())).thenReturn(new LoginResponse("token", "Bearer", 3600, 1L, "MECANICO"));
+        when(authService.login(any())).thenReturn(new LoginResponse("token", "Bearer", 3600, 1L, "MECANICO", false));
     }
 
     @Test

@@ -95,6 +95,8 @@ public class UsuarioServiceImpl implements UsuarioService {
         Usuario usuario = usuarioRepository.findByIdForUpdate(id)
                 .orElseThrow(() -> new UsuarioNotFoundException(id));
         usuario.setPassword(passwordEncoder.encode(request.password()));
+        usuario.setCambioPasswordPendiente(
+                request.cambioPasswordPendiente() == null || request.cambioPasswordPendiente());
         usuario.setVersionSesion(Math.incrementExact(usuario.getVersionSesion()));
         return userMapper.toUsuarioResponse(usuario);
     }

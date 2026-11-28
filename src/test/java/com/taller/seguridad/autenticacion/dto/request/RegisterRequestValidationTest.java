@@ -17,14 +17,14 @@ class RegisterRequestValidationTest {
     @ParameterizedTest
     @ValueSource(strings = {"Ab1", "abcdefg1", "Abcdefgh"})
     void weakPassword_isRejected(String password) {
-        RegisterRequest request = new RegisterRequest("carlos", password, "MECANICO");
+        RegisterRequest request = new RegisterRequest("carlos", password, "MECANICO", null);
 
         assertFalse(validator.validate(request).isEmpty());
     }
 
     @Test
     void strongPassword_isAccepted() {
-        RegisterRequest request = new RegisterRequest("carlos", "Pass123!", "MECANICO");
+        RegisterRequest request = new RegisterRequest("carlos", "Pass123!", "MECANICO", null);
 
         assertTrue(validator.validate(request).isEmpty());
     }
@@ -32,14 +32,14 @@ class RegisterRequestValidationTest {
     @ParameterizedTest
     @ValueSource(strings = {"MECANICO", "JEFE_TALLER", "ADMIN"})
     void wellFormedRole_isAccepted(String role) {
-        RegisterRequest request = new RegisterRequest("carlos", "Pass123!", role);
+        RegisterRequest request = new RegisterRequest("carlos", "Pass123!", role, null);
 
         assertTrue(validator.validate(request).isEmpty());
     }
 
     @Test
     void nullRole_isRejected() {
-        RegisterRequest request = new RegisterRequest("carlos", "Pass123!", null);
+        RegisterRequest request = new RegisterRequest("carlos", "Pass123!", null, null);
 
         assertFalse(validator.validate(request).isEmpty());
     }
@@ -47,7 +47,7 @@ class RegisterRequestValidationTest {
     @ParameterizedTest
     @ValueSource(strings = {"", "  ", "mecanico", "JEFE TALLER", "MECANICO1"})
     void malformedRole_isRejected(String role) {
-        RegisterRequest request = new RegisterRequest("carlos", "Pass123!", role);
+        RegisterRequest request = new RegisterRequest("carlos", "Pass123!", role, null);
 
         assertFalse(validator.validate(request).isEmpty());
     }

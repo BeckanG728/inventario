@@ -46,7 +46,9 @@ public class AdminSeeder implements ApplicationRunner {
         }
         Rol adminRole = rolRepository.findByNombre("ADMIN")
                 .orElseThrow(() -> new IllegalStateException("FATAL: el rol ADMIN no existe, revisar migración V1"));
-        usuarioRepository.save(new Usuario(adminUsername,
-                passwordEncoder.encode(adminPassword), adminRole));
+        Usuario admin = new Usuario(adminUsername,
+                passwordEncoder.encode(adminPassword), adminRole);
+        admin.setCambioPasswordPendiente(false);
+        usuarioRepository.save(admin);
     }
 }
