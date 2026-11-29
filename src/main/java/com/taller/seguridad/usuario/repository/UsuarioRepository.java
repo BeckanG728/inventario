@@ -25,4 +25,6 @@ public interface UsuarioRepository extends JpaRepository<Usuario, Long>,
     Optional<Usuario> findByIdForUpdate(@Param("id") Long id);
 
     long countByActivoTrueAndRolNombre(String rolNombre);
+
+    long countByRolNombre(String rolNombre);
 }

@@ -9,6 +9,9 @@ Cuando una funcionalidad contiene una política de negocio, la política se cons
 endpoints, parámetros, estructuras de respuesta y códigos HTTP se documentan en
 [CATALOGO_ENDPOINTS.md](CATALOGO_ENDPOINTS.md).
 
+La numeración `RF-xx` se conserva: `RF-02` (reporte de bajo stock) se retiró y no se reutiliza, por lo que la
+secuencia de secciones salta del §1 al §3.
+
 ## 1. Alertas de bajo stock (RF-01)
 
 **Origen:** RN302, RN303, RN304, RN305.
@@ -20,19 +23,7 @@ endpoints, parámetros, estructuras de respuesta y códigos HTTP se documentan e
 - Las alertas se ordenan por cantidad sugerida de forma descendente y, ante empate, por nombre.
 - Las alertas se calculan al consultar y no se almacenan; por ello reflejan de inmediato cualquier cambio de stock o
   de stock mínimo.
-- La consulta está disponible para `JEFE_TALLER` y `MECANICO`.
-
-## 2. Revisión programada de stock (RF-02)
-
-**Origen:** RN306.
-
-- Una tarea programada revisa periódicamente el stock según la expresión cron configurada en `ALERTAS_CRON`.
-- La tarea se ejecuta en la zona `America/Lima`.
-- Escribe en el log un resumen de la revisión y el detalle de cada alerta.
-- Si no hay alertas, registra el mensaje de «sin alertas».
-- La tarea no modifica stock ni persiste alertas; su resultado es informativo.
-
-La configuración técnica de la tarea se detalla en [CONFIGURACION_TECNICA.md](CONFIGURACION_TECNICA.md).
+- El bloque de alertas se muestra en el dashboard, disponible solo para `JEFE_TALLER` (§5).
 
 ## 3. Reporte de movimientos (RF-03)
 
@@ -97,14 +88,20 @@ El contrato detallado se encuentra en [CATALOGO_ENDPOINTS.md](CATALOGO_ENDPOINTS
 
 ## 8. Consultas de productos y existencias (RF-08)
 
-**Origen:** RN119, RN212.
+**Origen:** RN119, RN212, RN309.
 
-- Permite listar productos con paginación, filtro parcial por nombre y filtro por categoría.
+- Permite listar productos con paginación y filtros opcionales por nombre (parcial), código (parcial), categoría,
+  proveedor, unidad base, estado activo y stock crítico. El mecánico recibe los productos sin el costo de última
+  compra.
 - El listado incluye productos activos e inactivos.
 - Un producto desactivado puede reactivarse mientras su categoría y su proveedor sigan activos (RN108).
-- Permite consultar el stock de uno o varios productos por identificador.
-- La consulta de existencias exige al menos un identificador, ignora identificadores repetidos y rechaza productos
-  inexistentes o inactivos según el contrato.
+- La consulta de existencias (`GET /api/monitoreo/existencias`) es un listado paginado solo de productos activos, con
+  filtros por nombre o código, categoría, proveedor y estado de stock (`NORMAL`, `BAJO`, `SIN_STOCK`); cada fila
+  incluye la cantidad sugerida de reposición (RN305, RN309). No admite filtro por estado activo ni consulta por lista
+  de identificadores.
+- Los formularios ofrecen atajos de productos frecuentes: en consumos, los 5 productos activos con stock más
+  consumidos en los últimos 90 días (`JEFE_TALLER` y `MECANICO`); en entradas y ajustes, los 5 productos activos con
+  más entradas en el mismo periodo (solo `JEFE_TALLER`). No sustituyen la búsqueda.
 - El detalle de parámetros y respuestas está en [CATALOGO_ENDPOINTS.md](CATALOGO_ENDPOINTS.md).
 
 ## 9. Gestión de usuarios (RF-09)
@@ -114,6 +111,12 @@ El contrato detallado se encuentra en [CATALOGO_ENDPOINTS.md](CATALOGO_ENDPOINTS
 - El usuario `ADMIN` puede registrar usuarios con rol `JEFE_TALLER` o `MECANICO`.
 - El sistema valida el formato del username, la política de contraseña, la unicidad del username y la validez del rol.
 - El rol `ADMIN` no se asigna mediante el registro.
+- `ADMIN` consulta usuarios (listado paginado con filtros y detalle), cambia el rol y el estado activo de un usuario
+  (no hay borrado físico) y restablece su contraseña. La cuenta `ADMIN` semilla es inmutable y no se puede desactivar
+  al último `ADMIN` activo.
+- Toda cuenta registrada o con contraseña restablecida queda con cambio de contraseña pendiente: hasta que el usuario
+  la cambie en `POST /api/auth/cambiar-password`, esa es la única operación permitida. Cambiar o restablecer la
+  contraseña invalida las sesiones anteriores.
 
 Las políticas asociadas se documentan en [POLITICAS_DE_SEGURIDAD.md](POLITICAS_DE_SEGURIDAD.md) y las restricciones de
 datos en [VALIDACIONES.md](VALIDACIONES.md).
@@ -143,7 +146,20 @@ datos en [VALIDACIONES.md](VALIDACIONES.md).
 - Los endpoints `GET /api/unidades` y `GET /api/categorias/{id}/unidades` son de solo lectura: exponen el catálogo y
   la asociación por categoría.
 
-## 11. Verificación
+## 11. Auditoría de operaciones (RF-11)
+
+**Contrato:** [CATALOGO_ENDPOINTS.md](CATALOGO_ENDPOINTS.md) §3.5.
+
+- El sistema registra las operaciones que modifican datos y los eventos de autenticación, con fecha, tipo
+  (`OPERACION` o `AUTENTICACION`), actor, método, endpoint, recurso y resultado.
+- No se guardan contraseñas, tokens ni cuerpos de petición.
+- El actor se conserva como instantánea (`actorId` y `actorUsername`): el historial no cambia si el usuario se modifica
+  o desactiva después.
+- `ADMIN` consulta la auditoría de forma paginada y de solo lectura, con filtros por rango de fechas (`America/Lima`),
+  actor, tipo y resultado.
+- Los rechazos por límite de frecuencia (`429`) no se auditan: se registran en el log.
+
+## 12. Verificación
 
 Los requisitos se contrastaron estáticamente con los servicios de alertas, reportes, dashboard, estadísticas,
 exportaciones, el catálogo de unidades, la conversión de presentaciones y los controladores correspondientes.

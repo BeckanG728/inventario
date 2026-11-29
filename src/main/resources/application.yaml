@@ -23,7 +23,9 @@ server:
   forward-headers-strategy: none
 
 cors:
-  origenes: ${CORS_ORIGENES:http://localhost:4200}
+  # Obligatorio: se define en .env (sin valor por defecto).
+  # Dev: http://localhost:4200 | Demo: https://www.tallermecanico.pe (host del API: sin www).
+  origenes: ${CORS_ORIGENES}
 
 jwt:
   expiration: ${JWT_EXPIRACION_SEGUNDOS}
@@ -54,13 +56,9 @@ seed:
       jefe: ${SEED_DEMO_JEFE}
       mecanicos: ${SEED_DEMO_MECANICOS}
 
-alertas:
-  cron: ${ALERTAS_CRON}
-
 rate-limit:
   login-ip: ${RATE_LIMIT_LOGIN_IP}
   login-username: ${RATE_LIMIT_LOGIN_USERNAME}
   usuario: ${RATE_LIMIT_USUARIO}
-  swagger: ${RATE_LIMIT_SWAGGER}
   ventana-login-segundos: ${RATE_LIMIT_VENTANA_LOGIN_SEGUNDOS}
   ventana-usuario-segundos: ${RATE_LIMIT_VENTANA_USUARIO_SEGUNDOS}

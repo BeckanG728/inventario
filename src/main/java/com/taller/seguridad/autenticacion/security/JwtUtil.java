@@ -1,6 +1,6 @@
 package com.taller.seguridad.autenticacion.security;
 
-import com.taller.seguridad.config.SeguridadProperties;
+import com.taller.seguridad.config.JwtProperties;
 import io.jsonwebtoken.Claims;
 import io.jsonwebtoken.Jwts;
 import io.jsonwebtoken.security.Keys;
@@ -16,7 +16,7 @@ import java.util.UUID;
 @Component
 @RequiredArgsConstructor
 public class JwtUtil {
-    private final SeguridadProperties appConfig;
+    private final JwtProperties appConfig;
 
     public String generateToken(Long userId, String role, String username, long versionSesion) {
         Instant now = Instant.now();
@@ -27,7 +27,7 @@ public class JwtUtil {
                 .claim("role", role)
                 .claim("sv", versionSesion)
                 .issuedAt(Date.from(now))
-                .expiration(Date.from(now.plusSeconds(appConfig.getJwtExpiration())))
+                .expiration(Date.from(now.plusSeconds(appConfig.expiration())))
                 .signWith(signingKey(), Jwts.SIG.HS256)
                 .compact();
     }
@@ -49,10 +49,10 @@ public class JwtUtil {
     }
 
     public long getExpirationSeconds() {
-        return appConfig.getJwtExpiration();
+        return appConfig.expiration();
     }
 
     private SecretKey signingKey() {
-        return Keys.hmacShaKeyFor(appConfig.getJwtSecret().getBytes(StandardCharsets.UTF_8));
+        return Keys.hmacShaKeyFor(appConfig.secret().getBytes(StandardCharsets.UTF_8));
     }
 }

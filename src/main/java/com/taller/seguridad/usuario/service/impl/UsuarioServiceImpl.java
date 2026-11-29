@@ -71,7 +71,14 @@ public class UsuarioServiceImpl implements UsuarioService {
         usuarioRepository.bloquearCambiosAdministrativos();
         Usuario usuario = usuarioRepository.findByIdForUpdate(id)
                 .orElseThrow(() -> new UsuarioNotFoundException(id));
+        if (UserRole.ADMIN.name().equals(usuario.getRol().getNombre())) {
+            throw new InvalidRoleException(
+                    "La cuenta ADMIN semilla es inmutable; solo se permite cambiar la contraseña");
+        }
         UserRole nuevoRol = resolverRol(request.role());
+        if (!nuevoRol.validRole()) {
+            throw new InvalidRoleException("El rol ADMIN no puede asignarse mediante actualización de usuario");
+        }
         boolean nuevoActivo = request.activo();
 
         if (esUltimoAdminActivo(usuario, nuevoRol, nuevoActivo)) {
@@ -95,8 +102,9 @@ public class UsuarioServiceImpl implements UsuarioService {
         Usuario usuario = usuarioRepository.findByIdForUpdate(id)
                 .orElseThrow(() -> new UsuarioNotFoundException(id));
         usuario.setPassword(passwordEncoder.encode(request.password()));
-        usuario.setCambioPasswordPendiente(
-                request.cambioPasswordPendiente() == null || request.cambioPasswordPendiente());
+        // Política de servidor: un reset siempre obliga a cambiar la clave,
+        // independientemente del booleano que envíe el cliente.
+        usuario.setCambioPasswordPendiente(true);
         usuario.setVersionSesion(Math.incrementExact(usuario.getVersionSesion()));
         return userMapper.toUsuarioResponse(usuario);
     }

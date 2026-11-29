@@ -14,6 +14,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
 import java.util.List;
+import java.util.Optional;
 
 @Component
 @RequiredArgsConstructor
@@ -28,8 +29,13 @@ public class ProductoStockImpl implements ProductoStock {
     @Override
     @Transactional
     public List<ProductoResponse> bloquearParaDescuento(List<Long> productoIds) {
-        List<Long> ordenados = productoIds.stream().distinct().sorted().toList();
-        return productoRepository.findAllByIdInAndActivoTrueForUpdate(ordenados).stream()
+        // Bloqueo uno a uno en orden ascendente: el orden de adquisición es determinista
+        // y no se arrastran locks de categoría/proveedor por el join-fetch de la consulta IN.
+        return productoIds.stream()
+                .distinct()
+                .sorted()
+                .map(productoRepository::findByIdAndActivoTrueForUpdate)
+                .flatMap(Optional::stream)
                 .map(productoMapper::toResponse)
                 .toList();
     }

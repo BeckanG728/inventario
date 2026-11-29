@@ -23,9 +23,6 @@ public class RateLimitProperties {
     private int usuario;
 
     @Min(1)
-    private int swagger;
-
-    @Min(1)
     private int ventanaLoginSegundos;
 
     @Min(1)

@@ -11,7 +11,6 @@ import org.springframework.data.jpa.repository.JpaSpecificationExecutor;
 import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
-import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 
@@ -32,17 +31,7 @@ public interface ProductoRepository extends JpaRepository<Producto, Long>,
     @EntityGraph(attributePaths = {"categoria", "proveedor"})
     List<Producto> findByActivoTrueOrderByNombreAsc();
 
-    /** Bloquea todos los productos en orden ascendente de id para evitar interbloqueos entre consumos. */
-    @Lock(LockModeType.PESSIMISTIC_WRITE)
-    @EntityGraph(attributePaths = {"categoria", "proveedor"})
-    @Query("select p from Producto p where p.id in :ids and p.activo = true order by p.id")
-    List<Producto> findAllByIdInAndActivoTrueForUpdate(@Param("ids") Collection<Long> ids);
-
     long countByActivoTrue();
-
-    boolean existsByCodigo(String codigo);
-
-    boolean existsByCodigoAndIdNot(String codigo, Long id);
 
     /** Código con correlativo más alto de un prefijo; null si no hay ninguno. */
     @Query(value = """
@@ -50,8 +39,6 @@ public interface ProductoRepository extends JpaRepository<Producto, Long>,
             and codigo ~ '-[0-9]+$' order by length(codigo) desc, codigo desc limit 1
             """, nativeQuery = true)
     String findMaxCodigoByPrefijo(@Param("prefijo") String prefijo);
-
-    Optional<Producto> findByIdAndActivoTrue(Long id);
 
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select p from Producto p where p.id = :id")

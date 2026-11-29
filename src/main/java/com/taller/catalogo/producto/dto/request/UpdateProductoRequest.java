@@ -30,8 +30,6 @@ public record UpdateProductoRequest(
         @Min(value = 0, message = "El stock mínimo no puede ser negativo")
         Integer stockMinimo,
 
-        Boolean activo,
-
         @NotNull(message = "La categoría es obligatoria")
         @Positive(message = "El id de categoría debe ser mayor que cero")
         @JsonProperty("id_categoria")

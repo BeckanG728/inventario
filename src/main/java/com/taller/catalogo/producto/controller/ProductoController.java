@@ -2,10 +2,12 @@ package com.taller.catalogo.producto.controller;
 
 import com.taller.catalogo.producto.dto.request.CreateProductoRequest;
 import com.taller.catalogo.producto.dto.request.ProductoFiltro;
+import com.taller.catalogo.producto.dto.request.StockMinimoRequest;
 import com.taller.catalogo.producto.dto.request.UpdateProductoRequest;
 import com.taller.catalogo.producto.dto.response.ProductoResponse;
 import com.taller.catalogo.producto.service.ProductoService;
 import com.taller.compartido.dto.PaginaResponse;
+import com.taller.compartido.dto.request.CambiarEstadoRequest;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
@@ -51,6 +53,13 @@ public class ProductoController {
         return ResponseEntity.ok(PaginaResponse.from(productoService.listar(page, size, filtro)));
     }
 
+    @PutMapping("/{id}/stock-minimo")
+    public ResponseEntity<ProductoResponse> actualizarStockMinimo(
+            @PathVariable Long id,
+            @Valid @RequestBody StockMinimoRequest request) {
+        return ResponseEntity.ok(productoService.actualizarStockMinimo(id, request.nuevoStockMinimo()));
+    }
+
     @PutMapping("/{id}")
     public ResponseEntity<ProductoResponse> actualizar(
             @PathVariable Long id,
@@ -58,13 +67,10 @@ public class ProductoController {
         return ResponseEntity.ok(productoService.actualizar(id, request));
     }
 
-    @PatchMapping("/{id}/desactivar")
-    public ResponseEntity<ProductoResponse> desactivar(@PathVariable Long id) {
-        return ResponseEntity.ok(productoService.desactivar(id));
-    }
-
-    @PatchMapping("/{id}/activar")
-    public ResponseEntity<ProductoResponse> activar(@PathVariable Long id) {
-        return ResponseEntity.ok(productoService.activar(id));
+    @PatchMapping("/{id}/status")
+    public ResponseEntity<ProductoResponse> cambiarEstado(
+            @PathVariable Long id,
+            @Valid @RequestBody CambiarEstadoRequest request) {
+        return ResponseEntity.ok(productoService.cambiarEstado(id, request.activo()));
     }
 }

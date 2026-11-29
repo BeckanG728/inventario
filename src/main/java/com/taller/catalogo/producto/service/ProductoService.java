@@ -12,9 +12,9 @@ public interface ProductoService {
 
     ProductoResponse actualizar(Long id, UpdateProductoRequest request);
 
-    ProductoResponse desactivar(Long id);
-
-    ProductoResponse activar(Long id);
+    ProductoResponse cambiarEstado(Long id, boolean activo);
 
     Page<ProductoResponse> listar(int page, int size, ProductoFiltro filtro);
+
+    ProductoResponse actualizarStockMinimo(Long id, Integer nuevoStockMinimo);
 }

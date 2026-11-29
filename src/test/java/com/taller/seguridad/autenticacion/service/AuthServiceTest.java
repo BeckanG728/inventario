@@ -1,5 +1,6 @@
 package com.taller.seguridad.autenticacion.service;
 
+import com.taller.seguridad.autenticacion.dto.request.CambiarPasswordRequest;
 import com.taller.seguridad.autenticacion.dto.request.LoginRequest;
 import com.taller.seguridad.autenticacion.dto.request.RegisterRequest;
 import com.taller.seguridad.autenticacion.dto.response.LoginResponse;
@@ -17,6 +18,7 @@ import com.taller.seguridad.autenticacion.security.DetallesUsuario;
 import com.taller.seguridad.autenticacion.security.JwtUtil;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.ArgumentCaptor;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
@@ -31,6 +33,7 @@ import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
@@ -89,6 +92,17 @@ class AuthServiceTest {
     }
 
     @Test
+    void register_conFlagFalseDelCliente_loFuerzaATrue() {
+        stubSuccessfulRegister("MECANICO");
+
+        authService.register(new RegisterRequest("carlos", "Pass123!", "MECANICO", false));
+
+        ArgumentCaptor<Usuario> captor = ArgumentCaptor.forClass(Usuario.class);
+        verify(usuarioRepository).save(captor.capture());
+        assertTrue(captor.getValue().isCambioPasswordPendiente());
+    }
+
+    @Test
     void rn107_registerWithAdmin_isRejectedAndNothingIsSaved() {
         assertThrows(InvalidRoleException.class, () -> authService.register(request("ADMIN")));
         verify(usuarioRepository, never()).save(any());
@@ -116,6 +130,27 @@ class AuthServiceTest {
         RegisterResponse response = authService.register(request("MECANICO"));
         assertEquals("carlos", response.username());
         verify(usuarioRepository).save(any(Usuario.class));
+    }
+
+    // ---------- Cambio de contraseña: invalidación de tokens previos ----------
+
+    @Test
+    void cambiarPassword_incrementaVersionSesionYEmiteTokenNuevo() {
+        Usuario usuario = new Usuario("carlos", "hash-viejo", new Rol("MECANICO"));
+        usuario.setId(1L);
+        when(usuarioRepository.findByIdForUpdate(1L)).thenReturn(Optional.of(usuario));
+        when(passwordEncoder.matches("Pass123!", "hash-viejo")).thenReturn(true);
+        when(passwordEncoder.encode("Nueva123!")).thenReturn("hash-nuevo");
+        when(jwtUtil.generateToken(1L, "MECANICO", "carlos", 1L)).thenReturn("nuevo-token");
+        when(jwtUtil.getExpirationSeconds()).thenReturn(3600L);
+        when(userMapper.toLoginResponse(usuario, "nuevo-token", 3600L))
+                .thenReturn(new LoginResponse("nuevo-token", "Bearer", 3600L, 1L, "MECANICO", false));
+
+        LoginResponse response = authService.cambiarPassword(
+                1L, new CambiarPasswordRequest("Pass123!", "Nueva123!"));
+
+        assertEquals("nuevo-token", response.token());
+        assertEquals(1L, usuario.getVersionSesion());
     }
 
     // ---------- Login ----------

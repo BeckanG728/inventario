@@ -6,6 +6,9 @@ import com.taller.catalogo.proveedor.entity.Proveedor;
 import com.taller.catalogo.proveedor.repository.ProveedorRepository;
 import com.taller.catalogo.proveedor.service.ProveedorService;
 import com.taller.catalogo.proveedor.specification.ProveedorSpecification;
+import com.taller.catalogo.exception.CatalogoNotFoundException;
+import com.taller.catalogo.producto.repository.ProductoRepository;
+import com.taller.catalogo.producto.specification.ProductoSpecification;
 import com.taller.compartido.exception.DuplicateResourceException;
 import java.util.List;
 import lombok.RequiredArgsConstructor;
@@ -24,6 +27,7 @@ public class ProveedorServiceImpl implements ProveedorService {
     private static final int TAMANO_PAGINA_MAXIMO = 100;
 
     private final ProveedorRepository repository;
+    private final ProductoRepository productoRepository;
 
     /** US-05 / RN109: el RUC debe ser único (409 si ya existe). */
     @Override
@@ -76,6 +80,22 @@ public class ProveedorServiceImpl implements ProveedorService {
                 .stream()
                 .map(ProveedorResponse::from)
                 .toList();
+    }
+
+    @Override
+    @Transactional
+    public ProveedorResponse cambiarEstado(Long id, boolean activo) {
+        Proveedor proveedor = repository.findByIdForUpdate(id)
+                .orElseThrow(() -> CatalogoNotFoundException.proveedor(id));
+        if (!activo && productoRepository.count(ProductoSpecification.proveedorId(id)
+                .and(ProductoSpecification.activoIgual(true))) > 0) {
+            throw new IllegalArgumentException(
+                    "No se puede desactivar el proveedor: tiene productos activos");
+        }
+        if (proveedor.isActivo() != activo) {
+            proveedor.setActivo(activo);
+        }
+        return ProveedorResponse.from(proveedor);
     }
 
     private static String blankToNull(String value) {

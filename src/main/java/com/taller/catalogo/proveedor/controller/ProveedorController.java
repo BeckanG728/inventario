@@ -4,6 +4,7 @@ import com.taller.catalogo.proveedor.dto.request.ProveedorRequest;
 import com.taller.catalogo.proveedor.dto.response.ProveedorResponse;
 import com.taller.catalogo.proveedor.service.ProveedorService;
 import com.taller.compartido.dto.PaginaResponse;
+import com.taller.compartido.dto.request.CambiarEstadoRequest;
 import jakarta.validation.Valid;
 import java.util.List;
 import lombok.RequiredArgsConstructor;
@@ -11,6 +12,8 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PatchMapping;
+import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -40,6 +43,14 @@ public class ProveedorController {
             @RequestParam(required = false) Boolean activo) {
         return ResponseEntity.ok(PaginaResponse.from(
                 proveedorService.listar(page, size, razonSocial, ruc, activo)));
+    }
+
+    @PatchMapping("/{id}/status")
+    @PreAuthorize("hasRole('JEFE_TALLER')")
+    public ResponseEntity<ProveedorResponse> cambiarEstado(
+            @PathVariable Long id,
+            @Valid @RequestBody CambiarEstadoRequest request) {
+        return ResponseEntity.ok(proveedorService.cambiarEstado(id, request.activo()));
     }
 
     /** Listado ligero para los combobox de filtros; accesible también al mecánico. */

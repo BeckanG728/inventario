@@ -35,6 +35,9 @@ class CategoriaServiceImplTest {
     @Mock
     private UnidadRepository unidadRepository;
 
+    @Mock
+    private com.taller.catalogo.producto.repository.ProductoRepository productoRepository;
+
     @InjectMocks
     private CategoriaServiceImpl service;
 
@@ -87,5 +90,28 @@ class CategoriaServiceImplTest {
         ArgumentCaptor<Pageable> captor = ArgumentCaptor.forClass(Pageable.class);
         verify(repository).findAll(any(Specification.class), captor.capture());
         assertEquals(1, captor.getValue().getPageSize());
+    }
+
+    @Test
+    void cambiarEstado_desactivarConProductosActivos_seRechaza() {
+        Categoria categoria = new Categoria("Cables", null);
+        when(repository.findByIdForUpdate(1L)).thenReturn(Optional.of(categoria));
+        when(productoRepository.count(any(Specification.class))).thenReturn(2L);
+
+        org.junit.jupiter.api.Assertions.assertThrows(IllegalArgumentException.class,
+                () -> service.cambiarEstado(1L, false));
+
+        org.junit.jupiter.api.Assertions.assertTrue(categoria.isActivo());
+    }
+
+    @Test
+    void cambiarEstado_desactivarSinProductosActivos_funciona() {
+        Categoria categoria = new Categoria("Cables", null);
+        when(repository.findByIdForUpdate(1L)).thenReturn(Optional.of(categoria));
+        when(productoRepository.count(any(Specification.class))).thenReturn(0L);
+
+        CategoriaResponse respuesta = service.cambiarEstado(1L, false);
+
+        org.junit.jupiter.api.Assertions.assertFalse(respuesta.activo());
     }
 }

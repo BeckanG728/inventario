@@ -11,4 +11,6 @@ public interface CategoriaService {
 
     Page<CategoriaResponse> listar(int page, int size, String nombre, Boolean activo);
     List<CategoriaResponse> listarActivos();
+
+    CategoriaResponse cambiarEstado(Long id, boolean activo);
 }

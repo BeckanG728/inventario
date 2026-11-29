@@ -23,6 +23,13 @@ class RegisterRequestValidationTest {
     }
 
     @Test
+    void longPassword_isRejected() {
+        RegisterRequest request = new RegisterRequest("carlos", "Pass123!" + "a".repeat(57), "MECANICO", null);
+
+        assertFalse(validator.validate(request).isEmpty());
+    }
+
+    @Test
     void strongPassword_isAccepted() {
         RegisterRequest request = new RegisterRequest("carlos", "Pass123!", "MECANICO", null);
 

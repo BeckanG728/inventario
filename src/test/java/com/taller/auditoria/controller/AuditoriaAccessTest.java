@@ -40,11 +40,9 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
         "JWT_EXPIRACION_SEGUNDOS=3600",
         "ADMIN_USERNAME=admin",
         "ADMIN_PASSWORD=Password123!",
-        "ALERTAS_CRON=0 0 * * * ?",
         "RATE_LIMIT_LOGIN_IP=20",
         "RATE_LIMIT_LOGIN_USERNAME=10",
         "RATE_LIMIT_USUARIO=200",
-        "RATE_LIMIT_SWAGGER=1000",
         "RATE_LIMIT_VENTANA_LOGIN_SEGUNDOS=60",
         "RATE_LIMIT_VENTANA_USUARIO_SEGUNDOS=60"
 })

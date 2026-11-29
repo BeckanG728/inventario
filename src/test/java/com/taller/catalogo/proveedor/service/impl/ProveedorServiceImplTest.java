@@ -9,6 +9,7 @@ import com.taller.catalogo.proveedor.dto.response.ProveedorResponse;
 import com.taller.catalogo.proveedor.entity.Proveedor;
 import com.taller.catalogo.proveedor.repository.ProveedorRepository;
 import java.util.List;
+import java.util.Optional;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
@@ -27,6 +28,9 @@ class ProveedorServiceImplTest {
 
     @Mock
     private ProveedorRepository repository;
+
+    @Mock
+    private com.taller.catalogo.producto.repository.ProductoRepository productoRepository;
 
     @InjectMocks
     private ProveedorServiceImpl service;
@@ -55,5 +59,28 @@ class ProveedorServiceImplTest {
         verify(repository).findAll(any(Specification.class), captor.capture());
         assertEquals(0, captor.getValue().getPageNumber());
         assertEquals(100, captor.getValue().getPageSize());
+    }
+
+    @Test
+    void cambiarEstado_desactivarConProductosActivos_seRechaza() {
+        Proveedor proveedor = new Proveedor("20123456789", "Distribuidor", null, null, null, null);
+        when(repository.findByIdForUpdate(1L)).thenReturn(Optional.of(proveedor));
+        when(productoRepository.count(any(Specification.class))).thenReturn(3L);
+
+        org.junit.jupiter.api.Assertions.assertThrows(IllegalArgumentException.class,
+                () -> service.cambiarEstado(1L, false));
+
+        org.junit.jupiter.api.Assertions.assertTrue(proveedor.isActivo());
+    }
+
+    @Test
+    void cambiarEstado_activarSinProductos_funciona() {
+        Proveedor proveedor = new Proveedor("20123456789", "Distribuidor", null, null, null, null);
+        proveedor.setActivo(false);
+        when(repository.findByIdForUpdate(1L)).thenReturn(Optional.of(proveedor));
+
+        ProveedorResponse respuesta = service.cambiarEstado(1L, true);
+
+        org.junit.jupiter.api.Assertions.assertTrue(respuesta.activo());
     }
 }

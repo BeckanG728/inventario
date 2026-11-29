@@ -1,5 +1,6 @@
 package com.taller.catalogo.producto.dto.response;
 
+import com.fasterxml.jackson.annotation.JsonInclude;
 import java.math.BigDecimal;
 
 public record ProductoResponse(
@@ -10,6 +11,7 @@ public record ProductoResponse(
         Integer stockActual,
         Integer stockMinimo,
         boolean stockCritico,
+        @JsonInclude(JsonInclude.Include.NON_NULL)
         BigDecimal costoUltimaCompra,
         boolean activo,
         Long categoriaId,
@@ -23,4 +25,12 @@ public record ProductoResponse(
         String unidadPresentacionCodigo,
         Integer factorPresentacion
 ) {
+
+    /** Copia sin datos de compra: la clave se omite del JSON por NON_NULL. */
+    public ProductoResponse sinCosto() {
+        return new ProductoResponse(id, codigo, nombre, descripcion, stockActual, stockMinimo,
+                stockCritico, null, activo, categoriaId, categoriaNombre, proveedorId,
+                proveedorRazonSocial, unidadBaseId, unidadBaseCodigo, unidadBaseNombre,
+                unidadPresentacionId, unidadPresentacionCodigo, factorPresentacion);
+    }
 }

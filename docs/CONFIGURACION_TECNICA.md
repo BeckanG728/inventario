@@ -35,11 +35,9 @@ El token se envía en la cabecera `Authorization: Bearer <token>`. La aplicació
 | `JWT_EXPIRACION_SEGUNDOS` | Expiración del token en segundos; mayor que 0 | Sí |
 | `ADMIN_USERNAME` | Username del usuario semilla `ADMIN` | Sí |
 | `ADMIN_PASSWORD` | Contraseña del usuario semilla `ADMIN` | Sí |
-| `ALERTAS_CRON` | Expresión cron de la revisión programada de stock | Sí |
 | `RATE_LIMIT_LOGIN_IP` | Número máximo de intentos de login por IP y ventana | Sí |
 | `RATE_LIMIT_LOGIN_USERNAME` | Número máximo de intentos de login por username y ventana | Sí |
 | `RATE_LIMIT_USUARIO` | Número máximo de peticiones autenticadas por usuario y ventana | Sí |
-| `RATE_LIMIT_SWAGGER` | Límite holgado para rutas de Swagger | Sí |
 | `RATE_LIMIT_VENTANA_LOGIN_SEGUNDOS` | Duración de la ventana de login, en segundos | Sí |
 | `RATE_LIMIT_VENTANA_USUARIO_SEGUNDOS` | Duración de la ventana del resto de endpoints, en segundos | Sí |
 
@@ -51,26 +49,52 @@ La aplicación no arranca si:
 - `JWT_EXPIRACION_SEGUNDOS` es nulo o menor o igual que 0.
 - Cualquiera de las variables `RATE_LIMIT_*` es nula o menor que 1 (`@Validated` en `RateLimitProperties`).
 
-En esos casos se lanza una `IllegalStateException` con un mensaje que comienza por `FATAL`. La validación se ejecuta
-al inicializar la configuración (`SeguridadProperties`, `@PostConstruct`). Origen: RN116.
+En esos casos se lanza una `IllegalStateException` con un mensaje que comienza por `FATAL`. La validación JWT se
+ejecuta al inicializar `JwtProperties` (`@PostConstruct`); las credenciales del semilla se validan en `AdminSeeder`
+desde `AdminProperties`, y los orígenes CORS en `CorsConfig` desde `CorsProperties`. Los tres registros se enlazan
+con `@EnableConfigurationProperties` en la aplicación. Origen: RN116.
 
 ### 2.2 Usuario semilla
 
 Al arrancar, `AdminSeeder` crea el usuario `ADMIN` si no existe, usando `ADMIN_USERNAME` y `ADMIN_PASSWORD` y el rol
 `ADMIN` definido en la migración inicial. Si el rol `ADMIN` no existe, el arranque falla con un mensaje `FATAL`.
-Origen: RN111.
+La cuenta se crea **activa** y con `cambio_password_pendiente=true`, por lo que la contraseña de entorno es
+provisional y debe cambiarse en el primer acceso. El propio `AdminSeeder` valida en arranque que exista exactamente un
+usuario `ADMIN` y que esté activo; si la base se inicializa limpia no hace falta ninguna migración adicional. Es una
+cuenta única, no registrable, no desactivable y no reemplazable; solo puede cambiar su contraseña. Origen: RN111.
+
+Los usuarios ficticios del perfil `dev` se crean con `PreparacionSeguridadImpl`: solo el `JEFE_TALLER` nace con
+`cambio_password_pendiente=true` (contraseña provisional de configuración); los `MECANICO` demo nacen con el flag en
+`false` y pueden usar la contraseña directamente.
 
 ### 2.3 Proxy y límite de inicio de sesión
 
 El backend limita por la IP del par TCP y por nombre de usuario. Detrás de un proxy, las solicitudes comparten el
 límite por IP del proxy. Si se requiere limitar por IP de cliente, aplica ese límite en el proxy de confianza.
-Los contadores del backend se mantienen en memoria por instancia.
+Los contadores del backend se mantienen en memoria por instancia. El número de claves está acotado: los usernames
+inválidos o largos se agrupan en una clave fija y, al alcanzar el techo, se usa un bucket de desbordamiento por familia
+(`login:ip`, `login:user`, `usuario`). Bajo carga extrema, distintos usuarios pueden compartir contador.
 
 ### 2.4 Reintentos de movimientos
 
 Los clientes pueden enviar un UUID en `Idempotency-Key` al registrar consumos, entradas o ajustes. Reenvía el
 mismo UUID y cuerpo cuando se desconozca si la solicitud se confirmó. El backend guarda la respuesta junto con el
 movimiento en la misma transacción. Reutilizar el UUID con otro cuerpo en la misma operación y cuenta devuelve 409.
+
+Los consumos multi-producto bloquean las filas de producto **una a una en orden ascendente de id**, para que el orden
+de adquisición sea determinista y evitar bloqueos mutuos entre dos consumos con conjuntos distintos. La activación de
+un producto bloquea además su categoría y proveedor (producto → categoría → proveedor) antes de validar que siguen
+activos, cerrando la ventana frente a la desactivación concurrente de esos padres.
+
+### 2.5 CORS y terminación TLS
+
+`CORS_ORIGENES` es obligatorio y **no tiene valor por defecto**: se define en `.env` y admite exactamente dos valores,
+`http://localhost:4200` (desarrollo) y `https://www.tallermecanico.pe` (SPA de la demo). Cualquier otro valor,
+comodín incluido, impide el arranque; si la variable falta, la aplicación tampoco arranca.
+La terminación TLS y la traducción `host:puerto` las hace un **proxy inverso basado en Caddy**:
+`https://www.tallermecanico.pe → 127.0.0.1:4200` (SPA) y `https://tallermecanico.pe → 127.0.0.1:8080` (API).
+El host sin `www` es el destino del API y no necesita autorizarse como origen CORS. Spring sigue sirviendo HTTP
+internamente. `allowCredentials` es `false` porque la autenticación usa `Authorization: Bearer`, no cookies.
 
 ## 3. Zona horaria y representación de fechas
 
@@ -89,16 +113,7 @@ almacenados.
 
 ## 4. Tareas programadas
 
-| Elemento | Decisión | Origen |
-|----------|----------|--------|
-| Habilitación | `@EnableScheduling` (`SchedulingConfig`) | RN306 |
-| Expresión cron | `${alertas.cron}`, proveniente de `ALERTAS_CRON` | RN306 |
-| Zona de ejecución | `America/Lima` | RN306 |
-| Acción | Revisa el stock, obtiene las alertas y escribe un resumen y el detalle en el log | RN306 |
-| Lista vacía | Registra el mensaje de «sin alertas» | RN306 |
-
-La tarea no persiste las alertas; solo registra el resultado de la revisión. El cálculo de alertas se realiza al
-consultar (ver [REQUISITOS_FUNCIONALES.md](REQUISITOS_FUNCIONALES.md)).
+No hay tareas programadas. Las alertas de bajo stock se calculan al consultar el dashboard (§8.1).
 
 ## 5. Transacciones y concurrencia
 
@@ -107,15 +122,15 @@ consultar (ver [REQUISITOS_FUNCIONALES.md](REQUISITOS_FUNCIONALES.md)).
 | Operaciones de escritura | Servicios anotados con `@Transactional` | RN203, RN207 |
 | Consultas y reportes | Servicios de lectura anotados con `@Transactional(readOnly = true)` | RN408 |
 | Atomicidad del consumo | La validación y el descuento de todos los ítems se ejecutan en una misma transacción | RN207 |
-| Bloqueo de fila | `findAllByIdInAndActivoTrueForUpdate` con `LockModeType.PESSIMISTIC_WRITE` y `order by p.id` adquiere todas las filas de un consumo en orden ascendente de id antes de descontar; `findByIdAndActivoTrueForUpdate` sigue usándose en entradas y ajustes | RN207, RN209 |
+| Bloqueo de fila | `ProductoStockImpl.bloquearParaDescuento` bloquea las filas de un consumo una a una con `findByIdAndActivoTrueForUpdate` (`LockModeType.PESSIMISTIC_WRITE`), en orden ascendente de id y antes de descontar; el mismo método se usa en entradas y ajustes | RN207, RN209 |
 | Agrupación de ítems repetidos | Las cantidades del mismo producto se suman antes de validar disponibilidad | RN206, RN207 |
 | Desbordamiento | `Math.addExact` / `Math.subtractExact` detectan el desbordamiento del entero y la operación se rechaza | RN211 |
 | No negatividad | `Producto.descontarStock` verifica que el stock resultante no sea negativo | RN206 |
 
 La validación de disponibilidad se hace contra el estado devuelto por la consulta bloqueada, no contra una entidad
-precargada sin bloqueo en el `PersistenceContext`. Todas las filas se bloquean en orden ascendente de id en una sola
-sentencia, de modo que dos consumos concurrentes con los mismos productos en orden inverso no forman un ciclo de
-espera. La transacción garantiza que no se produzcan descuentos parciales.
+precargada sin bloqueo en el `PersistenceContext`. Las filas se bloquean una a una en orden ascendente de id, de modo
+que dos consumos concurrentes con los mismos productos en orden inverso no forman un ciclo de espera. La transacción
+garantiza que no se produzcan descuentos parciales.
 
 ## 6. Persistencia y modelo de datos
 
@@ -141,7 +156,7 @@ regenera si cambian categoría o producto.
 | Decisión | Descripción |
 |----------|-------------|
 | Organización por dominio | Paquetes `catalogo`, `inventario`, `monitoreo`, `reportes`, `seguridad` y `auditoria`, más `compartido`, `configuracion` e `inicializacion`. |
-| Organización interna | Cada dominio agrupa sus capacidades (por ejemplo `seguridad/autenticacion`, `seguridad/usuario`, `reportes/consulta/controller` (único controller para los 5 endpoints de `/api/reportes`), `reportes/exportacion` (exporters y servicio), `monitoreo/controller` (único controller para alertas y existencias), `monitoreo/alerta`, `monitoreo/existencia`, `catalogo/stockminimo`) y dentro de ellas separa controlador, servicio, DTO, entidad y repositorio según corresponda. |
+| Organización interna | Cada dominio agrupa sus capacidades (por ejemplo `seguridad/autenticacion`, `seguridad/usuario`, `reportes/consulta/controller` (único controller para los 5 endpoints de `/api/reportes`), `reportes/exportacion` (exporters y servicio), `monitoreo/controller` (controller de existencias), `monitoreo/alerta`, `monitoreo/existencia`) y dentro de ellas separa controlador, servicio, DTO, entidad y repositorio según corresponda. |
 | Lógica pura | `ValorInventarioCalculator`, `EstadisticasBucketing` y `EstadoStock` no dependen de Spring ni de la base de datos. |
 | Mapeo | `ProductoMapper` (MapStruct) construye las respuestas de producto, incluido `stockCritico`. |
 | Seguridad sin estado | Filtro JWT antes del filtro de autenticación de Spring; CSRF deshabilitado; sesiones `STATELESS`. |
@@ -152,6 +167,7 @@ regenera si cambian categoría o producto.
 
 ## 8. Verificación
 
-La configuración se contrastó estáticamente con `application.yaml`, `SeguridadProperties`, `ClockConfig`, `JacksonConfig`,
-`SchedulingConfig`, `AlertaScheduler`, `SecurityConfig`, `JwtUtil`, `JwtAuthFilter`, las entidades y los servicios.
+La configuración se contrastó estáticamente con `application.yaml`, `JwtProperties`, `AdminProperties`,
+`CorsProperties`, `RateLimitProperties`, `DemoSeedProperties`, `ClockConfig`, `JacksonConfig`, `SecurityConfig`,
+`JwtUtil`, `JwtAuthFilter`, las entidades y los servicios.
 No se ejecutaron compilaciones ni pruebas de runtime.

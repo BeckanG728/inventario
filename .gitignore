@@ -45,6 +45,15 @@ build/
 .DS_Store
 Thumbs.db
 
+# Secretos y credenciales (NUNCA versionar)
+.env.*
+*.env
+secrets/
+*.pem
+*.key
+*.p12
+*.jks
+
 # Logs
 *.log
 .claude

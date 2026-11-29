@@ -45,7 +45,6 @@ class UsuarioRateLimitFilterTest {
     @BeforeEach
     void setUp() {
         properties.setUsuario(2);
-        properties.setSwagger(5);
         properties.setVentanaUsuarioSegundos(60);
         filtro = new UsuarioRateLimitFilter(store, properties, writer, publisher);
     }
@@ -103,19 +102,6 @@ class UsuarioRateLimitFilterTest {
         assertEquals("USUARIO", captor.getValue().limite());
         assertEquals("juan", captor.getValue().username());
         assertEquals(25, captor.getValue().reintentarEnSegundos());
-    }
-
-    @Test
-    void swaggerUsaElLimiteHolgado() throws Exception {
-        autenticar();
-        when(store.incrementar("usuario:42", VENTANA))
-                .thenReturn(new RateLimitStore.Resultado(4, 60));
-        boolean[] paso = {false};
-
-        filtro.doFilter(peticion("/v3/api-docs"), new MockHttpServletResponse(),
-                (request, response) -> paso[0] = true);
-
-        assertTrue(paso[0]);
     }
 
     @Test

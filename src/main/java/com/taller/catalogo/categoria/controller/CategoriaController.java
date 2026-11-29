@@ -6,6 +6,7 @@ import com.taller.catalogo.categoria.service.CategoriaService;
 import com.taller.catalogo.unidad.dto.response.UnidadResponse;
 import com.taller.catalogo.unidad.service.UnidadService;
 import com.taller.compartido.dto.PaginaResponse;
+import com.taller.compartido.dto.request.CambiarEstadoRequest;
 import jakarta.validation.Valid;
 import java.util.List;
 import lombok.RequiredArgsConstructor;
@@ -13,6 +14,8 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PatchMapping;
+import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -49,6 +52,14 @@ public class CategoriaController {
     @PreAuthorize("hasAnyRole('JEFE_TALLER', 'MECANICO')")
     public ResponseEntity<List<CategoriaResponse>> listarActivos() {
         return ResponseEntity.ok(categoriaService.listarActivos());
+    }
+
+    @PatchMapping("/{id}/status")
+    @PreAuthorize("hasRole('JEFE_TALLER')")
+    public ResponseEntity<CategoriaResponse> cambiarEstado(
+            @PathVariable Long id,
+            @Valid @RequestBody CambiarEstadoRequest request) {
+        return ResponseEntity.ok(categoriaService.cambiarEstado(id, request.activo()));
     }
 
     /** Unidades válidas para una categoría; alimenta el combobox del formulario de producto. */

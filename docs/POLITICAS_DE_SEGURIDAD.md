@@ -48,8 +48,8 @@ responsabilidades operativas dentro de sus módulos.
 - Solo `JEFE_TALLER` registra entradas y ajustes de inventario (`RN201`, `RN209`).
 - `JEFE_TALLER` y `MECANICO` pueden registrar consumos (`RN204`).
 - `ADMIN` registra usuarios y consulta la auditoría, pero no accede a endpoints de negocio (`RN117`).
-- `GET /api/productos`, `GET /api/monitoreo/existencias` y `GET /api/monitoreo/alertas` están disponibles para `JEFE_TALLER` y
-  `MECANICO`; `ADMIN` no accede.
+- `GET /api/productos` y `GET /api/monitoreo/existencias` están disponibles para `JEFE_TALLER` y `MECANICO`;
+  `ADMIN` no accede.
 - `GET /api/dashboard`, `GET /api/reportes/**` (incluidas las exportaciones) y `GET /api/estadisticas` están
   disponibles solo para `JEFE_TALLER`; `ADMIN` y `MECANICO` no acceden.
 - `GET /api/auditoria` es de solo lectura y está disponible solo para `ADMIN`.
@@ -64,9 +64,11 @@ responsabilidades operativas dentro de sus módulos.
 | Grupo | Endpoints | `ADMIN` | `JEFE_TALLER` | `MECANICO` | Público |
 |-------|-----------|:-------:|:-------------:|:---------:|:-------:|
 | Registro de usuarios | `POST /api/auth/register` | ✅ | ❌ | ❌ | — |
+| Gestión de usuarios | `GET /api/usuarios`, `GET /api/usuarios/{id}`, `PUT /api/usuarios/{id}`, `PATCH /api/usuarios/{id}/password` | ✅ | ❌ | ❌ | — |
 | Inicio de sesión | `POST /api/auth/login` | — | — | — | ✅ |
 | Auditoría | `GET /api/auditoria` | ✅ | ❌ | ❌ | — |
 | Catálogo | `POST /api/categorias`, `POST /api/proveedores` | ❌ | ✅ | ❌ | — |
+| Estado del catálogo | `PATCH /api/productos/{id}/status`, `PATCH /api/categorias/{id}/status`, `PATCH /api/proveedores/{id}/status` | ❌ | ✅ | ❌ | — |
 | Productos (escritura) | `POST /api/productos`, `PUT /api/productos/**`, `PATCH /api/productos/**` | ❌ | ✅ | ❌ | — |
 | Productos (consulta) | `GET /api/productos` | ❌ | ✅ | ✅ | — |
 | Existencias | `GET /api/monitoreo/existencias` | ❌ | ✅ | ✅ | — |
@@ -74,7 +76,6 @@ responsabilidades operativas dentro de sus módulos.
 | Unidades | `GET /api/unidades`, `GET /api/categorias/{id}/unidades` | ✅ | ✅ | ✅ | — |
 | Entradas y ajustes | `POST /api/movimientos/entrada`, `POST /api/movimientos/ajuste` | ❌ | ✅ | ❌ | — |
 | Consumos | `POST /api/consumos` | ❌ | ✅ | ✅ | — |
-| Alertas | `GET /api/monitoreo/alertas` | ❌ | ✅ | ✅ | — |
 | Dashboard | `GET /api/dashboard` | ❌ | ✅ | ❌ | — |
 | Reportes y exportaciones | `GET /api/reportes/**` | ❌ | ✅ | ❌ | — |
 | Estadísticas | `GET /api/estadisticas` | ❌ | ✅ | ❌ | — |
@@ -87,12 +88,19 @@ resuelve a favor del contrato.
 ## 4. Gestión de usuarios y credenciales
 
 - `ADMIN` es un usuario semilla creado al arrancar la aplicación a partir de las variables de entorno
-  `ADMIN_USERNAME` y `ADMIN_PASSWORD`; no se crea mediante el endpoint de registro.
-- El registro de usuarios está reservado a `ADMIN`.
+  `ADMIN_USERNAME` y `ADMIN_PASSWORD`; no se crea mediante el endpoint de registro. Debe cambiar la contraseña en su
+  primer acceso (`cambioPasswordPendiente=true`); hasta entonces solo puede usar `/api/auth/login` y
+  `/api/auth/cambiar-password`. Es el único ADMIN: no se registra, no se desactiva y no se reemplaza; solo puede
+  cambiar su contraseña (`PUT /api/usuarios/{id}` lo rechaza para esta cuenta).
+- El registro de usuarios y la gestión del catálogo de usuarios están reservados a `ADMIN`.
+- El servidor impone `cambioPasswordPendiente=true` en el registro y en cada reset de contraseña, independientemente
+  del valor que envíe el cliente. Cambiar o resetear la contraseña incrementa `versionSesion`, por lo que los JWT
+  emitidos antes dejan de ser válidos.
 - El `username` es único (`RN112`).
-- La contraseña debe tener al menos 8 caracteres, una mayúscula y un número (`RN113`). Se almacena con un algoritmo
-  de hash, nunca en texto plano.
-- El rol debe ser `JEFE_TALLER` o `MECANICO` (`RN111`).
+- La contraseña debe tener entre 8 y 64 caracteres, una mayúscula y un número (`RN113`). Se almacena con un algoritmo
+  de hash, nunca en texto plano. El límite superior evita costes desproporcionados de BCrypt; las cuentas creadas antes
+  del límite pueden seguir iniciando sesión porque el login no aplica esa cota.
+- El rol debe ser `JEFE_TALLER` o `MECANICO` (`RN111`), tanto en el registro como en la actualización de usuarios.
 - Las restricciones de formato, longitud y unicidad se detallan en [VALIDACIONES.md](VALIDACIONES.md).
 
 ## 5. Endpoints públicos
@@ -119,8 +127,10 @@ Esta sección conserva la trazabilidad con el código; no introduce nuevas polí
 | Carga de autoridades | `Usuario.getAuthorities()` a partir del rol almacenado | Garantiza que el rol efectivo sea el de la base de datos. |
 | Usuario semilla | `AdminSeeder` | Crea el usuario `ADMIN` si no existe. |
 | Auditoría de operaciones | `AuditoriaInterceptor`, `AuditoriaEventListener`, `AuditoriaController` | Registra operaciones que mutan estado y eventos de autenticación, sin persistir credenciales ni bodies, y expone la consulta solo a `ADMIN`. |
-| Límite de login | `LoginRateLimitFilter` | Cuenta intentos por IP y username antes de `JwtAuthFilter`. |
+| Límite de login | `LoginRateLimitFilter`, `InMemoryRateLimitStore` | Cuenta intentos por IP y username antes de `JwtAuthFilter`; los usernames inválidos se agrupan en una clave acotada y el número de claves tiene techo con desbordamiento por familia. |
 | Límite por usuario | `UsuarioRateLimitFilter` | Cuenta el resto de peticiones autenticadas después de `JwtAuthFilter`. |
+| Allowlist CORS | `CorsConfig` | Solo `http://localhost:4200` y `https://www.tallermecanico.pe` (SPA servida por el proxy inverso basado en Caddy, que mapea el API en `https://tallermecanico.pe → 8080`); cualquier otra configuración impide el arranque. |
+| Secreto JWT | `JwtProperties` | Rechaza secretos vacíos, cortos y valores de ejemplo en el arranque. |
 | Estado de limitación | `RateLimitStore`, `InMemoryRateLimitStore` | Contadores en memoria sustituibles por un store compartido. |
 | Rechazos por límite | `SeguridadRechazoEvent`, `SeguridadRechazoListener` | Registra los rechazos como eventos de seguridad sin persistirlos en la auditoría. |
 

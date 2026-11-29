@@ -1,5 +1,6 @@
 package com.taller.monitoreo.dto.response;
 
+import com.fasterxml.jackson.annotation.JsonInclude;
 import com.taller.catalogo.producto.dto.response.ProductoResponse;
 import com.taller.compartido.EstadoStock;
 import java.math.BigDecimal;
@@ -17,6 +18,7 @@ public record ExistenciaConsultaResponse(
         Integer stockActual,
         Integer stockMinimo,
         boolean stockCritico,
+        @JsonInclude(JsonInclude.Include.NON_NULL)
         BigDecimal costoUltimaCompra,
         boolean activo,
         Long categoriaId,
@@ -36,5 +38,13 @@ public record ExistenciaConsultaResponse(
                 base.stockActual(), base.stockMinimo(), base.stockCritico(),
                 base.costoUltimaCompra(), base.activo(), base.categoriaId(), base.categoriaNombre(),
                 base.proveedorId(), base.proveedorRazonSocial(), estadoStock, cantidadSugerida);
+    }
+
+    /** Copia sin datos de compra para MECÁNICO; la clave se omite del JSON por NON_NULL. */
+    public ExistenciaConsultaResponse sinCosto() {
+        return new ExistenciaConsultaResponse(id, codigo, nombre, descripcion,
+                unidadBaseCodigo, unidadBaseNombre, unidadPresentacionCodigo, factorPresentacion,
+                stockActual, stockMinimo, stockCritico, null, activo, categoriaId, categoriaNombre,
+                proveedorId, proveedorRazonSocial, estadoStock, cantidadSugerida);
     }
 }

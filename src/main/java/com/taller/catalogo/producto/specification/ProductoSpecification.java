@@ -2,9 +2,8 @@ package com.taller.catalogo.producto.specification;
 
 import com.taller.catalogo.producto.entity.Producto;
 import com.taller.compartido.EstadoStock;
+import com.taller.compartido.FiltroLike;
 import org.springframework.data.jpa.domain.Specification;
-
-import java.util.Locale;
 
 public final class ProductoSpecification {
 
@@ -12,8 +11,8 @@ public final class ProductoSpecification {
     }
 
     public static Specification<Producto> nombreContiene(String nombre) {
-        String patron = "%" + nombre.toLowerCase(Locale.ROOT) + "%";
-        return (root, query, cb) -> cb.like(cb.lower(root.get("nombre")), patron);
+        String patron = FiltroLike.contiene(nombre);
+        return (root, query, cb) -> cb.like(cb.lower(root.get("nombre")), patron, FiltroLike.ESCAPE);
     }
 
     public static Specification<Producto> categoriaId(Long categoriaId) {
@@ -23,8 +22,8 @@ public final class ProductoSpecification {
     // --- NUEVOS ---
 
     public static Specification<Producto> codigoContiene(String codigo) {
-        String patron = "%" + codigo.toLowerCase(Locale.ROOT) + "%";
-        return (root, query, cb) -> cb.like(cb.lower(root.get("codigo")), patron);
+        String patron = FiltroLike.contiene(codigo);
+        return (root, query, cb) -> cb.like(cb.lower(root.get("codigo")), patron, FiltroLike.ESCAPE);
     }
 
     public static Specification<Producto> proveedorId(Long proveedorId) {

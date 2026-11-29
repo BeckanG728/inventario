@@ -2,6 +2,7 @@ package com.taller.catalogo.proveedor.entity;
 
 import jakarta.persistence.*;
 import lombok.Getter;
+import lombok.Setter;
 
 @Entity
 @Table(name = "proveedor")
@@ -31,6 +32,7 @@ public class Proveedor {
     private String direccion;
 
     @Column(nullable = false)
+    @Setter
     private boolean activo = true;
 
     protected Proveedor() {

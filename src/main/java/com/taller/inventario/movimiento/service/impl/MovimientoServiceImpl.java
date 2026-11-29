@@ -6,12 +6,15 @@ import com.taller.catalogo.api.ProductoStock.ResultadoStock;
 import com.taller.catalogo.api.ProductoStockMinimo;
 import com.taller.catalogo.producto.dto.response.ProductoResponse;
 import com.taller.catalogo.unidad.service.ConversorUnidades;
+import com.taller.compartido.ZonaHorariaNegocio;
 import com.taller.catalogo.unidad.service.ConversorUnidades.ResultadoConversion;
 import com.taller.inventario.movimiento.dto.request.AjusteRequest;
 import com.taller.inventario.movimiento.dto.request.EntradaRequest;
 import com.taller.inventario.movimiento.dto.response.EntradaResponse;
 import com.taller.inventario.movimiento.dto.response.MovimientoResponse;
 import com.taller.inventario.movimiento.entity.MovimientoInventario;
+import com.taller.inventario.api.HistorialMovimientos;
+import com.taller.inventario.api.MovimientoDetalle;
 import com.taller.inventario.movimiento.enums.TipoMovimiento;
 import com.taller.inventario.movimiento.repository.MovimientoInventarioRepository;
 import com.taller.inventario.movimiento.service.MovimientoService;
@@ -19,7 +22,13 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.Clock;
+import java.time.Instant;
+import java.time.LocalDate;
+import java.util.Comparator;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 
 @Service
 @RequiredArgsConstructor
@@ -29,6 +38,11 @@ public class MovimientoServiceImpl implements MovimientoService {
     private final ProductoStockMinimo productoStockMinimo;
     private final ConversorUnidades conversorUnidades;
     private final MovimientoInventarioRepository movimientoInventarioRepository;
+    private final HistorialMovimientos historialMovimientos;
+    private final Clock clock;
+
+    private static final int DIAS_HISTORIAL = 90;
+    private static final int LIMITE_PRODUCTOS = 5;
 
     @Override
     @Transactional
@@ -108,6 +122,31 @@ public class MovimientoServiceImpl implements MovimientoService {
 
         MovimientoInventario guardado = movimientoInventarioRepository.save(movimiento);
         return new EntradaResponse(MovimientoResponse.from(guardado), resultado.producto());
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public List<ProductoResponse> productosFrecuentesEntrada() {
+        Instant desde = LocalDate.now(ZonaHorariaNegocio.ZONA_NEGOCIO)
+                .minusDays(DIAS_HISTORIAL)
+                .atStartOfDay(ZonaHorariaNegocio.ZONA_NEGOCIO)
+                .toInstant();
+        Instant ahora = Instant.now(clock);
+
+        Map<Long, Long> frecuencias = new HashMap<>();
+        for (MovimientoDetalle movimiento : historialMovimientos.consultarEntre(
+                desde, ahora, TipoMovimiento.ENTRADA)) {
+            frecuencias.merge(movimiento.productoId(), 1L, Long::sum);
+        }
+
+        return productoStockMinimo.consultarActivos().stream()
+                .sorted(Comparator
+                        .comparingLong((ProductoResponse producto) ->
+                                frecuencias.getOrDefault(producto.id(), 0L))
+                        .reversed()
+                        .thenComparing(ProductoResponse::nombre, String.CASE_INSENSITIVE_ORDER))
+                .limit(LIMITE_PRODUCTOS)
+                .toList();
     }
 
     private ProductoResponse obtenerProducto(Long productoId) {

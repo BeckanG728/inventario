@@ -1,16 +1,17 @@
 package com.taller.reportes.consulta.service.impl;
 
 import com.taller.catalogo.api.ProductoStockMinimo;
+import com.taller.reportes.consulta.service.InventarioValorService;
+import com.taller.reportes.consulta.util.ValorInventarioCalculator;
+import com.taller.reportes.consulta.util.ValorInventarioCalculator.Item;
 import com.taller.reportes.dto.response.ValorInventarioDetalle;
 import com.taller.reportes.dto.response.ValorInventarioPaginaResponse;
 import com.taller.reportes.dto.response.ValorInventarioResponse;
-import com.taller.reportes.consulta.service.InventarioValorService;
-import com.taller.reportes.consulta.service.ValorInventarioCalculator;
-import com.taller.reportes.consulta.service.ValorInventarioCalculator.Item;
-import java.util.List;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+
+import java.util.List;
 
 @Service
 @RequiredArgsConstructor

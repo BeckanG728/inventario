@@ -1,12 +1,8 @@
 package com.taller.catalogo.producto.service.impl;
 
+import com.taller.catalogo.api.ProductoStock;
 import com.taller.catalogo.categoria.entity.Categoria;
-import com.taller.catalogo.proveedor.entity.Proveedor;
 import com.taller.catalogo.categoria.repository.CategoriaRepository;
-import com.taller.catalogo.proveedor.repository.ProveedorRepository;
-import com.taller.catalogo.unidad.entity.Unidad;
-import com.taller.catalogo.unidad.repository.UnidadRepository;
-import com.taller.inventario.api.HistorialMovimientos;
 import com.taller.catalogo.producto.dto.request.CreateProductoRequest;
 import com.taller.catalogo.producto.dto.request.ProductoFiltro;
 import com.taller.catalogo.producto.dto.request.UpdateProductoRequest;
@@ -18,10 +14,16 @@ import com.taller.catalogo.producto.repository.ProductoRepository;
 import com.taller.catalogo.producto.service.CodigoGenerator;
 import com.taller.catalogo.producto.service.ProductoService;
 import com.taller.catalogo.producto.specification.ProductoSpecification;
+import com.taller.catalogo.proveedor.entity.Proveedor;
+import com.taller.catalogo.proveedor.repository.ProveedorRepository;
+import com.taller.catalogo.unidad.entity.Unidad;
+import com.taller.catalogo.unidad.repository.UnidadRepository;
+import com.taller.inventario.api.HistorialMovimientos;
+import com.taller.seguridad.api.RolesSeguridad;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
-import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
 import org.springframework.data.jpa.domain.Specification;
 import org.springframework.stereotype.Service;
@@ -41,6 +43,7 @@ public class ProductoServiceImpl implements ProductoService {
     private final HistorialMovimientos historialMovimientos;
     private final ProductoMapper productoMapper;
     private final UnidadRepository unidadRepository;
+    private final ProductoStock productoStock;
 
     @Override
     @Transactional
@@ -80,6 +83,15 @@ public class ProductoServiceImpl implements ProductoService {
     }
 
     @Override
+    @Transactional
+    public ProductoResponse actualizarStockMinimo(Long id, Integer nuevoStockMinimo) {
+        if (nuevoStockMinimo == null || nuevoStockMinimo < 0) {
+            throw new IllegalArgumentException("El stock mínimo debe ser un número entero mayor o igual a 0");
+        }
+        return productoStock.fijarStockMinimo(id, nuevoStockMinimo);
+    }
+
+    @Override
     @Transactional(readOnly = true)
     public Page<ProductoResponse> listar(int page, int size, ProductoFiltro filtro) {
         Pageable pageable = PageRequest.of(
@@ -113,7 +125,12 @@ public class ProductoServiceImpl implements ProductoService {
             filtros = filtros.and(ProductoSpecification.stockCritico(filtro.stockCritico()));
         }
 
-        return productoRepository.findAll(filtros, pageable).map(productoMapper::toResponse);
+        boolean ocultarCostos = RolesSeguridad.esMecanico();
+        return productoRepository.findAll(filtros, pageable)
+                .map(producto -> {
+                    ProductoResponse respuesta = productoMapper.toResponse(producto);
+                    return ocultarCostos ? respuesta.sinCosto() : respuesta;
+                });
     }
 
     private static String textoONull(String valor) {
@@ -136,29 +153,19 @@ public class ProductoServiceImpl implements ProductoService {
 
     @Override
     @Transactional
-    public ProductoResponse desactivar(Long id) {
+    public ProductoResponse cambiarEstado(Long id, boolean activo) {
         Producto producto = obtenerProducto(id);
 
-        // RN108: la eliminación física no está permitida. La desactivación lógica
-        // conserva el historial de movimientos, por lo que puede aplicarse siempre.
-        producto.setActivo(false);
-        return productoMapper.toResponse(producto);
-    }
-
-    @Override
-    @Transactional
-    public ProductoResponse activar(Long id) {
-        Producto producto = obtenerProducto(id);
-
-        // Un producto no puede reactivarse si su categoría o proveedor siguen inactivos (mismas reglas que al crear).
-        if (!producto.getCategoria().isActivo()) {
-            throw new IllegalArgumentException("No se puede activar el producto: su categoría está inactiva");
+        // RN108: desactivar siempre es posible y conserva el historial; reactivar
+        // exige que la categoría y el proveedor sigan activos. Se bloquean los padres
+        // para evitar la carrera contra su desactivación (producto → categoría → proveedor).
+        if (activo) {
+            obtenerCategoriaActiva(producto.getCategoria().getId());
+            obtenerProveedorActivo(producto.getProveedor().getId());
         }
-        if (!producto.getProveedor().isActivo()) {
-            throw new IllegalArgumentException("No se puede activar el producto: su proveedor está inactivo");
+        if (producto.isActivo() != activo) {
+            producto.setActivo(activo);
         }
-
-        producto.setActivo(true);
         return productoMapper.toResponse(producto);
     }
 
@@ -168,7 +175,7 @@ public class ProductoServiceImpl implements ProductoService {
     }
 
     private Categoria obtenerCategoriaActiva(Long id) {
-        Categoria categoria = categoriaRepository.findById(id)
+        Categoria categoria = categoriaRepository.findByIdForUpdate(id)
                 .orElseThrow(() -> new IllegalArgumentException("Categoría no encontrada"));
         if (!categoria.isActivo()) {
             throw new IllegalArgumentException("Categoría inactiva");
@@ -177,7 +184,7 @@ public class ProductoServiceImpl implements ProductoService {
     }
 
     private Proveedor obtenerProveedorActivo(Long id) {
-        Proveedor proveedor = proveedorRepository.findById(id)
+        Proveedor proveedor = proveedorRepository.findByIdForUpdate(id)
                 .orElseThrow(() -> new IllegalArgumentException("Proveedor no encontrado"));
         if (!proveedor.isActivo()) {
             throw new IllegalArgumentException("Proveedor inactivo");
@@ -193,7 +200,7 @@ public class ProductoServiceImpl implements ProductoService {
         validarUnidadDeCategoria(unidad, categoria);
         if (unidad.isPermiteFragmentacion()) {
             throw new IllegalArgumentException("La unidad " + unidad.getCodigo()
-                    + " es una presentación y no puede usarse como unidad base");
+                                               + " es una presentación y no puede usarse como unidad base");
         }
         return unidad;
     }
@@ -206,7 +213,7 @@ public class ProductoServiceImpl implements ProductoService {
         validarUnidadDeCategoria(unidad, categoria);
         if (!unidad.isPermiteFragmentacion()) {
             throw new IllegalArgumentException("La unidad " + unidad.getCodigo()
-                    + " no permite fragmentación y no puede usarse como presentación");
+                                               + " no permite fragmentación y no puede usarse como presentación");
         }
         return unidad;
     }
@@ -221,7 +228,7 @@ public class ProductoServiceImpl implements ProductoService {
         };
         if (baseEsperada != null && !baseEsperada.equals(base.getCodigo())) {
             throw new IllegalArgumentException("La presentación " + presentacion.getCodigo()
-                    + " requiere la unidad base " + baseEsperada);
+                                               + " requiere la unidad base " + baseEsperada);
         }
     }
 
@@ -237,7 +244,7 @@ public class ProductoServiceImpl implements ProductoService {
     private void validarUnidadDeCategoria(Unidad unidad, Categoria categoria) {
         if (!categoria.admiteUnidad(unidad)) {
             throw new IllegalArgumentException("La unidad " + unidad.getCodigo()
-                    + " no es válida para la categoría " + categoria.getNombre());
+                                               + " no es válida para la categoría " + categoria.getNombre());
         }
     }
 
@@ -254,10 +261,6 @@ public class ProductoServiceImpl implements ProductoService {
         if (!request.stockMinimo().equals(producto.getStockMinimo())) {
             throw new IllegalArgumentException(
                     "No se puede modificar el stock mínimo: el producto tiene movimientos registrados");
-        }
-        if (request.activo() != null && !request.activo().equals(producto.isActivo())) {
-            throw new IllegalArgumentException(
-                    "No se puede modificar el estado activo: el producto tiene movimientos registrados");
         }
     }
 
@@ -293,9 +296,6 @@ public class ProductoServiceImpl implements ProductoService {
         producto.setNombre(request.nombre().trim());
         producto.setDescripcion(request.descripcion());
         producto.setStockMinimo(request.stockMinimo());
-        if (request.activo() != null) {
-            producto.setActivo(request.activo());
-        }
     }
 
 }

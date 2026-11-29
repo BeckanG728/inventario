@@ -1,12 +1,11 @@
 package com.taller.seguridad.autenticacion.security;
 
-import com.taller.seguridad.config.SeguridadProperties;
+import com.taller.seguridad.config.JwtProperties;
 import io.jsonwebtoken.Claims;
 import io.jsonwebtoken.ExpiredJwtException;
 import io.jsonwebtoken.JwtException;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-import org.springframework.test.util.ReflectionTestUtils;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
@@ -63,10 +62,7 @@ class JwtUtilTest {
         assertThrows(IllegalArgumentException.class, () -> jwtUtil.extractUserId(claims));
     }
 
-    private static SeguridadProperties appConfig(String secret, long expiration) {
-        SeguridadProperties config = new SeguridadProperties();
-        ReflectionTestUtils.setField(config, "jwtSecret", secret);
-        ReflectionTestUtils.setField(config, "jwtExpiration", expiration);
-        return config;
+    private static JwtProperties appConfig(String secret, long expiration) {
+        return new JwtProperties(secret, expiration);
     }
 }

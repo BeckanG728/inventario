@@ -10,4 +10,6 @@ public interface ProveedorService {
     ProveedorResponse crear(ProveedorRequest request);
     Page<ProveedorResponse> listar(int page, int size, String razonSocial, String ruc, Boolean activo);
     List<ProveedorResponse> listarActivos();
+
+    ProveedorResponse cambiarEstado(Long id, boolean activo);
 }

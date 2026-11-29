@@ -6,6 +6,9 @@ import com.taller.catalogo.categoria.entity.Categoria;
 import com.taller.catalogo.categoria.repository.CategoriaRepository;
 import com.taller.catalogo.categoria.service.CategoriaService;
 import com.taller.catalogo.categoria.specification.CategoriaSpecification;
+import com.taller.catalogo.exception.CatalogoNotFoundException;
+import com.taller.catalogo.producto.repository.ProductoRepository;
+import com.taller.catalogo.producto.specification.ProductoSpecification;
 import com.taller.catalogo.unidad.entity.Unidad;
 import com.taller.catalogo.unidad.repository.UnidadRepository;
 import com.taller.compartido.exception.DuplicateResourceException;
@@ -28,6 +31,7 @@ public class CategoriaServiceImpl implements CategoriaService {
 
     private final CategoriaRepository repository;
     private final UnidadRepository unidadRepository;
+    private final ProductoRepository productoRepository;
 
     /** US-05 / RN102: nombre obligatorio y único. */
     @Override
@@ -77,6 +81,22 @@ public class CategoriaServiceImpl implements CategoriaService {
                 .stream()
                 .map(CategoriaResponse::from)
                 .toList();
+    }
+
+    @Override
+    @Transactional
+    public CategoriaResponse cambiarEstado(Long id, boolean activo) {
+        Categoria categoria = repository.findByIdForUpdate(id)
+                .orElseThrow(() -> CatalogoNotFoundException.categoria(id));
+        if (!activo && productoRepository.count(ProductoSpecification.categoriaId(id)
+                .and(ProductoSpecification.activoIgual(true))) > 0) {
+            throw new IllegalArgumentException(
+                    "No se puede desactivar la categoría: tiene productos activos");
+        }
+        if (categoria.isActivo() != activo) {
+            categoria.setActivo(activo);
+        }
+        return CategoriaResponse.from(categoria);
     }
 
     private static String blankToNull(String value) {
