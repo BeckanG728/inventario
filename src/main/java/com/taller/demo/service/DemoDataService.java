@@ -1,4 +1,4 @@
-package com.taller.inicializacion.service;
+package com.taller.demo.service;
 
 import com.taller.catalogo.api.PreparacionCatalogo;
 import com.taller.catalogo.api.PreparacionCatalogo.CategoriaDemo;
@@ -6,12 +6,12 @@ import com.taller.catalogo.api.PreparacionCatalogo.EstadoProductoDemo;
 import com.taller.catalogo.api.PreparacionCatalogo.ProductoCreado;
 import com.taller.catalogo.api.PreparacionCatalogo.ProductoDemo;
 import com.taller.catalogo.api.PreparacionCatalogo.ProveedorDemo;
+import com.taller.demo.config.DemoSeedProperties;
+import com.taller.demo.data.DemoData;
 import com.taller.inventario.api.PreparacionInventario;
 import com.taller.inventario.api.PreparacionInventario.ConsumoDemo;
 import com.taller.inventario.api.PreparacionInventario.MovimientoDemo;
 import com.taller.inventario.movimiento.enums.TipoMovimiento;
-import com.taller.inicializacion.config.DemoSeedProperties;
-import com.taller.inicializacion.data.DemoData;
 import com.taller.seguridad.api.PreparacionSeguridad;
 import com.taller.seguridad.api.PreparacionSeguridad.UsuarioDemo;
 import com.taller.seguridad.api.PreparacionSeguridad.UsuariosDemo;
@@ -40,10 +40,6 @@ import java.util.Random;
 import java.util.Set;
 import java.util.stream.Collectors;
 
-/**
- * Orquesta el perfil {@code dev}: decide qué datos generar y delega la persistencia en los
- * contratos de preparación de cada dominio. No crea entidades JPA.
- */
 @Component
 @RequiredArgsConstructor
 @Slf4j
@@ -82,7 +78,7 @@ public class DemoDataService {
             String nombre = i < DemoData.CATEGORIAS_BASE.size()
                     ? DemoData.CATEGORIAS_BASE.get(i)
                     : DemoData.CATEGORIAS_BASE.get(i % DemoData.CATEGORIAS_BASE.size()) + " "
-                    + (i / DemoData.CATEGORIAS_BASE.size() + 1);
+                      + (i / DemoData.CATEGORIAS_BASE.size() + 1);
             categoriasDemo.add(new CategoriaDemo(nombre, truncar(faker.lorem().sentence(6), 255)));
         }
         List<Long> categoriaIds = preparacionCatalogo.crearCategorias(categoriasDemo);
@@ -158,7 +154,7 @@ public class DemoDataService {
                 faker, usuarios, productos, razonSocialPorProveedor, tipoPorProducto);
 
         log.info("Datos demo generados: {} categorías, {} proveedores, {} productos, {} entradas, "
-                        + "{} consumos, {} ajustes, {} movimientos",
+                 + "{} consumos, {} ajustes, {} movimientos",
                 categoriaIds.size(), proveedorIds.size(), productos.size(),
                 historial.entradas(), historial.consumos(), historial.ajustes(), historial.movimientos());
     }
@@ -166,25 +162,25 @@ public class DemoDataService {
     private void validarConfiguracion() {
         if (props.getCategorias() < 1 || props.getProveedores() < 1 || props.getProductos() < 1) {
             throw new IllegalStateException("FATAL: SEED_DEMO_CATEGORIAS, SEED_DEMO_PROVEEDORES "
-                    + "y SEED_DEMO_PRODUCTOS deben ser mayores que cero");
+                                            + "y SEED_DEMO_PRODUCTOS deben ser mayores que cero");
         }
         if (props.getEntradas() < 1 || props.getConsumos() < 1 || props.getAjustes() < 0) {
             throw new IllegalStateException("FATAL: SEED_DEMO_ENTRADAS y SEED_DEMO_CONSUMOS deben ser "
-                    + "mayores que cero y SEED_DEMO_AJUSTES no puede ser negativo");
+                                            + "mayores que cero y SEED_DEMO_AJUSTES no puede ser negativo");
         }
         if (props.getCategorias() > DemoData.CATEGORIAS_BASE.size()) {
             throw new IllegalStateException("FATAL: SEED_DEMO_CATEGORIAS no puede superar "
-                    + DemoData.CATEGORIAS_BASE.size());
+                                            + DemoData.CATEGORIAS_BASE.size());
         }
         if (props.getProductos() < 2 * props.getCategorias()) {
             throw new IllegalStateException("FATAL: SEED_DEMO_PRODUCTOS debe ser al menos el doble de "
-                    + "SEED_DEMO_CATEGORIAS para garantizar dos productos por categoría");
+                                            + "SEED_DEMO_CATEGORIAS para garantizar dos productos por categoría");
         }
         if (props.getUsuarios().getJefe() == null || props.getUsuarios().getJefe().isBlank()) {
             throw new IllegalStateException("FATAL: SEED_DEMO_JEFE es obligatorio");
         }
         if (props.getUsuarios().getMecanicos() == null
-                || Arrays.stream(props.getUsuarios().getMecanicos().split(",")).allMatch(String::isBlank)) {
+            || Arrays.stream(props.getUsuarios().getMecanicos().split(",")).allMatch(String::isBlank)) {
             throw new IllegalStateException("FATAL: SEED_DEMO_MECANICOS debe contener al menos un usuario");
         }
         if (props.getPassword() == null || props.getPassword().isBlank()) {
@@ -192,7 +188,6 @@ public class DemoDataService {
         }
     }
 
-    /** Garantiza al menos dos tipos por categoría antes de completar con tipos aleatorios. */
     private List<String> planificarTipos(Faker faker, Map<String, List<String>> tiposPorCategoria,
                                          List<String> categorias) {
         List<String> planificados = new ArrayList<>(props.getProductos());
@@ -294,7 +289,7 @@ public class DemoDataService {
     }
 
     private void procesarEntrada(EventoEntrada evento, UsuarioDemo jefe,
-                                Map<Long, Integer> stock, List<MovimientoDemo> movimientos) {
+                                 Map<Long, Integer> stock, List<MovimientoDemo> movimientos) {
         ProductoCreado producto = evento.producto();
         int anterior = stock.get(producto.id());
         int posterior = anterior + evento.cantidad();

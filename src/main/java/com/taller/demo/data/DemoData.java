@@ -1,4 +1,4 @@
-package com.taller.inicializacion.data;
+package com.taller.demo.data;
 
 import net.datafaker.Faker;
 
@@ -20,7 +20,9 @@ public final class DemoData {
     private DemoData() {
     }
 
-    /** Deben coincidir con las categorías sembradas en V10. El orden debe coincidir con la cantidad configurada en el seed. */
+    /**
+     * Deben coincidir con las categorías sembradas en V10. El orden debe coincidir con la cantidad configurada en el seed.
+     */
     public static final List<String> CATEGORIAS_BASE = List.of(
             "Lubricantes y aceites", "Refrigerantes y líquidos", "Grasas", "Filtros", "Frenos",
             "Componentes eléctricos", "Tornillería y fijaciones", "Abrasivos",
@@ -119,7 +121,9 @@ public final class DemoData {
             Map.entry("Pegamento", List.of(unidad("POTE", "CAJA", 6), sinPresentacion("POTE"))),
             Map.entry("Sellador de juntas", List.of(unidad("TUBO", "CAJA", 12), unidad("TUBO", "CAJA", 24))));
 
-    /** Relación única tipo → categoría. Todas las categorías tienen al menos dos tipos. */
+    /**
+     * Relación única tipo → categoría. Todas las categorías tienen al menos dos tipos.
+     */
     public static final Map<String, String> CATEGORIA_POR_TIPO = Map.ofEntries(
             Map.entry("Aceite de motor", "Lubricantes y aceites"),
             Map.entry("Aceite de transmisión", "Lubricantes y aceites"),
@@ -153,11 +157,15 @@ public final class DemoData {
             Map.entry("Pegamento", "Adhesivos y selladores"),
             Map.entry("Sellador de juntas", "Adhesivos y selladores"));
 
-    /** Orden estable: no depender del orden de iteración de {@code Map.ofEntries}. */
+    /**
+     * Orden estable: no depender del orden de iteración de {@code Map.ofEntries}.
+     */
     public static final List<String> TIPOS_PRODUCTO =
             CATEGORIA_POR_TIPO.keySet().stream().sorted().toList();
 
-    /** Costos simulados en céntimos de sol, por unidad base del tipo (galón, botella, tubo, unidad...). */
+    /**
+     * Costos simulados en céntimos de sol, por unidad base del tipo (galón, botella, tubo, unidad...).
+     */
     public static final Map<String, RangoCosto> COSTOS_POR_TIPO = Map.ofEntries(
             Map.entry("Aceite de motor", new RangoCosto(6500, 16000)),
             Map.entry("Aceite de transmisión", new RangoCosto(2200, 6000)),
@@ -191,7 +199,9 @@ public final class DemoData {
             Map.entry("Pegamento", new RangoCosto(1200, 3500)),
             Map.entry("Sellador de juntas", new RangoCosto(1500, 3500)));
 
-    /** Cantidades por reposición, expresadas en la unidad base del producto. */
+    /**
+     * Cantidades por reposición, expresadas en la unidad base del producto.
+     */
     public static final Map<String, RangoCantidad> CANTIDADES_ENTRADA_POR_TIPO = Map.ofEntries(
             Map.entry("Aceite de motor", new RangoCantidad(6, 24)),
             Map.entry("Aceite de transmisión", new RangoCantidad(6, 24)),
@@ -224,15 +234,6 @@ public final class DemoData {
             Map.entry("Silicona", new RangoCantidad(12, 48)),
             Map.entry("Pegamento", new RangoCantidad(6, 24)),
             Map.entry("Sellador de juntas", new RangoCantidad(6, 24)));
-
-    /** Peso relativo de reposición: los artículos de alta rotación aparecen más a menudo. */
-    public static final Map<String, Integer> PESO_ROTACION_POR_TIPO = Map.ofEntries(
-            Map.entry("Aceite de motor", 8), Map.entry("Filtro de aceite", 8),
-            Map.entry("Filtro de aire", 6), Map.entry("Limpiador de frenos", 5),
-            Map.entry("Líquido de frenos", 4), Map.entry("Pastillas de freno", 4),
-            Map.entry("Fusible", 4), Map.entry("Perno", 3),
-            Map.entry("Tuerca", 3), Map.entry("Arandela", 3),
-            Map.entry("Grasa multipropósito", 3), Map.entry("Discos de freno", 1));
 
     public static final List<String> VEHICULOS_COMUNES = List.of(
             "Toyota Yaris", "Toyota Corolla", "Toyota Hilux", "Toyota RAV4",
@@ -276,35 +277,9 @@ public final class DemoData {
                     List.of("Filtro de aire", "Filtro de habitáculo"),
                     List.of("Filtro de combustible")));
 
-    public static final List<String> FINALIDADES = SERVICIOS.stream()
-            .map(ServicioDemo::finalidad)
-            .toList();
-
-    public static final Map<String, List<String>> CATEGORIAS_POR_FINALIDAD = Map.ofEntries(
-            Map.entry("Mantenimiento preventivo",
-                    List.of("Lubricantes y aceites", "Filtros", "Grasas")),
-            Map.entry("Cambio de aceite",
-                    List.of("Lubricantes y aceites", "Filtros", "Limpieza y mantenimiento")),
-            Map.entry("Cambio de frenos",
-                    List.of("Frenos", "Refrigerantes y líquidos", "Limpieza y mantenimiento", "Grasas")),
-            Map.entry("Reparación de transmisión",
-                    List.of("Lubricantes y aceites", "Grasas", "Adhesivos y selladores")),
-            Map.entry("Cambio de refrigerante",
-                    List.of("Refrigerantes y líquidos", "Adhesivos y selladores", "Tornillería y fijaciones")),
-            Map.entry("Revisión de dirección hidráulica",
-                    List.of("Refrigerantes y líquidos", "Lubricantes y aceites", "Adhesivos y selladores")),
-            Map.entry("Diagnóstico eléctrico",
-                    List.of("Componentes eléctricos", "Limpieza y mantenimiento")),
-            Map.entry("Reparación de carrocería",
-                    List.of("Abrasivos", "Adhesivos y selladores", "Tornillería y fijaciones")),
-            Map.entry("Ajuste y fijación de componentes",
-                    List.of("Tornillería y fijaciones", "Grasas")),
-            Map.entry("Limpieza de inyectores",
-                    List.of("Limpieza y mantenimiento", "Filtros")),
-            Map.entry("Cambio de filtros",
-                    List.of("Filtros")));
-
-    /** Cantidad consumida por servicio, expresada en la unidad base del producto. */
+    /**
+     * Cantidad consumida por servicio, expresada en la unidad base del producto.
+     */
     public static int cantidadConsumo(String tipo, Faker faker) {
         return switch (tipo) {
             case "Pastillas de freno", "Zapatas de freno" -> 4;
@@ -318,7 +293,9 @@ public final class DemoData {
         };
     }
 
-    /** Stock objetivo de un ajuste por inventario físico, escalado al tamaño típico de reposición del tipo. */
+    /**
+     * Stock objetivo de un ajuste por inventario físico, escalado al tamaño típico de reposición del tipo.
+     */
     public static int stockObjetivoAjuste(String tipo, Faker faker) {
         RangoCantidad rango = CANTIDADES_ENTRADA_POR_TIPO.get(tipo);
         int maximo = rango == null ? 20 : rango.maximo();

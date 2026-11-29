@@ -169,6 +169,36 @@ class JwtAuthFilterTest {
     }
 
     @Test
+    void tokenConVersionSesionDesactualizada_seRechaza() throws Exception {
+        Claims claims = Jwts.claims().subject("1").add("sv", 0L).build();
+        when(jwtUtil.parse("good-token")).thenReturn(claims);
+        when(jwtUtil.extractUserId(claims)).thenReturn(1L);
+        when(usuarioDetailsService.loadUserByUserID(1L)).thenReturn(
+                new DetallesUsuario(1L, "carlos", "hashed", true, "MECANICO", 1L, false));
+        request.addHeader("Authorization", "Bearer good-token");
+        request.setRequestURI("/api/productos");
+
+        filter.doFilter(request, response, filterChain);
+
+        assertNull(SecurityContextHolder.getContext().getAuthentication());
+        assertEquals(TokenAuthenticationEntryPoint.TOKEN_INVALID,
+                request.getAttribute(TokenAuthenticationEntryPoint.JWT_ERROR_ATTRIBUTE));
+    }
+
+    @Test
+    void cambioPasswordPendiente_conParametroDeMatriz_permiteLaRutaDeCambio() throws Exception {
+        request.addHeader("Authorization", "Bearer good-token");
+        request.setRequestURI("/api/auth/cambiar-password;jsessionid=abc");
+        stubTokenValido();
+        when(usuarioDetailsService.loadUserByUserID(1L)).thenReturn(detallesConCambioPendiente());
+
+        filter.doFilter(request, response, filterChain);
+
+        assertNotNull(SecurityContextHolder.getContext().getAuthentication());
+        assertNull(request.getAttribute(TokenAuthenticationEntryPoint.JWT_ERROR_ATTRIBUTE));
+    }
+
+    @Test
     void cambioPasswordPendiente_bloqueaOtrasRutas() throws Exception {
         request.addHeader("Authorization", "Bearer good-token");
         request.setRequestURI("/api/productos");

@@ -25,7 +25,7 @@ Los requisitos y las reglas de negocio se documentan en `docs/`.
 |---|---|
 | [REQUISITOS_FUNCIONALES.md](docs/REQUISITOS_FUNCIONALES.md) | Casos de uso y requisitos funcionales |
 | [REGLAS_DE_NEGOCIO.md](docs/REGLAS_DE_NEGOCIO.md) | Reglas de negocio por dominio (RN1xx–RN4xx) y su trazabilidad |
-| [INTEGRACION_FRONTEND.md](docs/INTEGRACION_FRONTEND.md) | **Empieza aquí si desarrollas el frontend**: organización del backend, convenciones, endpoints por pantalla y migración de contratos |
+| [INTEGRACION_API.md](../inventario-front/docs/frontend/INTEGRACION_API.md) | **Empieza aquí si desarrollas el frontend**: organización del backend, convenciones, endpoints por pantalla y migración de contratos |
 | [CATALOGO_ENDPOINTS.md](docs/CATALOGO_ENDPOINTS.md) | Endpoints, matriz de acceso, parámetros y contratos request/response |
 | [POLITICAS_DE_SEGURIDAD.md](docs/POLITICAS_DE_SEGURIDAD.md) | Roles, autenticación JWT, autorización y limitación de frecuencia |
 | [VALIDACIONES.md](docs/VALIDACIONES.md) | Validaciones y restricciones de datos por dominio |
@@ -40,8 +40,20 @@ Requisitos: Java 21, Maven (o el wrapper `./mvnw`) y PostgreSQL 15 con una base 
 
 ```bash
 cp .env.example .env
+# IMPORTANTE: reemplaza JWT_SECRET, ADMIN_PASSWORD y el resto de valores de ejemplo antes de arrancar.
 ./mvnw spring-boot:run
 ```
+
+El usuario `ADMIN` se crea con la contraseña de `ADMIN_PASSWORD` y debe cambiarla en el primer acceso mediante
+`POST /api/auth/cambiar-password`; mientras esté pendiente, el resto de endpoints responden `403`. Es el único ADMIN:
+no se registra ni se modifica por `PUT /api/usuarios/{id}`.
+
+`JWT_SECRET` debe reemplazarse por una cadena aleatoria: el arranque rechaza valores vacíos, cortos o de ejemplo.
+`CORS_ORIGENES` es obligatorio, **no tiene valor por defecto** y debe definirse en `.env`; solo admite
+`http://localhost:4200` (dev) y `https://www.tallermecanico.pe` (SPA de la demo).
+El proxy inverso basado en Caddy mapea `https://www.tallermecanico.pe → 127.0.0.1:4200` (SPA) y
+`https://tallermecanico.pe → 127.0.0.1:8080` (API). El host sin `www` es el API, no un origen CORS; TLS termina
+en el proxy, no en Spring.
 
 Pruebas:
 
@@ -52,8 +64,6 @@ Pruebas:
 El listado de variables, su validación al arranque y el usuario semilla están en
 [CONFIGURACION_TECNICA.md §2](docs/CONFIGURACION_TECNICA.md#2-arranque-y-variables-de-entorno). La matriz de acceso de
 cada endpoint está en [CATALOGO_ENDPOINTS.md §2](docs/CATALOGO_ENDPOINTS.md#2-resumen-de-endpoints-y-matriz-de-acceso).
-
-La documentación interactiva (Swagger UI) se publica en `http://localhost:${SERVER_PORT}/swagger-ui.html`.
 
 ---
 

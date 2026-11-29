@@ -1,7 +1,7 @@
 package com.taller.catalogo.categoria.specification;
 
 import com.taller.catalogo.categoria.entity.Categoria;
-import java.util.Locale;
+import com.taller.compartido.FiltroLike;
 import org.springframework.data.jpa.domain.Specification;
 
 public final class CategoriaSpecification {
@@ -10,8 +10,8 @@ public final class CategoriaSpecification {
     }
 
     public static Specification<Categoria> nombreContiene(String nombre) {
-        String patron = "%" + nombre.toLowerCase(Locale.ROOT) + "%";
-        return (root, query, cb) -> cb.like(cb.lower(root.get("nombre")), patron);
+        String patron = FiltroLike.contiene(nombre);
+        return (root, query, cb) -> cb.like(cb.lower(root.get("nombre")), patron, FiltroLike.ESCAPE);
     }
 
     public static Specification<Categoria> activoIgual(boolean activo) {

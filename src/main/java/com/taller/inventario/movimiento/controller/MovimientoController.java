@@ -2,6 +2,7 @@ package com.taller.inventario.movimiento.controller;
 
 import com.taller.inventario.movimiento.dto.request.AjusteRequest;
 import com.taller.inventario.movimiento.dto.request.EntradaRequest;
+import com.taller.catalogo.producto.dto.response.ProductoResponse;
 import com.taller.inventario.movimiento.dto.response.EntradaResponse;
 import com.taller.inventario.movimiento.dto.response.MovimientoResponse;
 import com.taller.inventario.movimiento.dto.response.ReporteMovimientosPaginaResponse;
@@ -11,6 +12,7 @@ import com.taller.inventario.movimiento.service.ReporteMovimientosService;
 import com.taller.seguridad.api.ActorAutenticado;
 import com.taller.inventario.api.impl.OperacionIdempotente;
 import jakarta.validation.Valid;
+import java.util.List;
 import java.util.UUID;
 import java.time.LocalDate;
 import lombok.RequiredArgsConstructor;
@@ -54,6 +56,12 @@ public class MovimientoController {
         return ResponseEntity.status(HttpStatus.CREATED)
                 .body(operacionIdempotente.ejecutar(actor.id(), "entrada", clave, request,
                         EntradaResponse.class, () -> movimientoService.entrada(request, actor.id())));
+    }
+
+    /** Cinco productos activos con más entradas en los últimos 90 días (selector inicial). */
+    @GetMapping("/productos-frecuentes")
+    public List<ProductoResponse> productosFrecuentesEntrada() {
+        return movimientoService.productosFrecuentesEntrada();
     }
 
     /** Reporte paginado de movimientos del dominio de inventario. */

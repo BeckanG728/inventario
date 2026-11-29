@@ -25,6 +25,9 @@ import java.util.Locale;
 public class LoginRateLimitFilter extends OncePerRequestFilter {
 
     private static final int MAX_BODY = 8192;
+    private static final int MAX_USERNAME = 50;
+    /** Clave acotada para usernames inválidos: evita evadir el límite por usuario. */
+    private static final String USUARIO_INVALIDO = "inválido";
 
     private final RateLimitStore store;
     private final RateLimitProperties properties;
@@ -34,7 +37,7 @@ public class LoginRateLimitFilter extends OncePerRequestFilter {
 
     @Override
     protected boolean shouldNotFilter(HttpServletRequest request) {
-        return !RateLimitPaths.LOGIN.equals(request.getRequestURI())
+        return !RateLimitPaths.LOGIN.equals(RateLimitPaths.normalizar(request.getRequestURI()))
                 || !"POST".equalsIgnoreCase(request.getMethod());
     }
 
@@ -47,12 +50,11 @@ public class LoginRateLimitFilter extends OncePerRequestFilter {
         String ip = RateLimitPaths.ip(request);
         Duration ventana = Duration.ofSeconds(properties.getVentanaLoginSegundos());
         RateLimitStore.Resultado porIp = store.incrementar("login:ip:" + ip, ventana);
-        RateLimitStore.Resultado porUsuario = username == null
-                ? null
-                : store.incrementar("login:user:" + username.toLowerCase(Locale.ROOT), ventana);
+        RateLimitStore.Resultado porUsuario = store.incrementar(
+                "login:user:" + username.toLowerCase(Locale.ROOT), ventana);
 
         boolean excedeIp = porIp.contador() > properties.getLoginIp();
-        boolean excedeUsuario = porUsuario != null && porUsuario.contador() > properties.getLoginUsername();
+        boolean excedeUsuario = porUsuario.contador() > properties.getLoginUsername();
         if (excedeIp || excedeUsuario) {
             long reintentar = 0;
             if (excedeIp) {
@@ -74,17 +76,21 @@ public class LoginRateLimitFilter extends OncePerRequestFilter {
 
     private String extraerUsername(byte[] cuerpo) {
         if (cuerpo.length == 0) {
-            return null;
+            return USUARIO_INVALIDO;
         }
         try {
             JsonNode nodo = objectMapper.readTree(cuerpo);
             if (nodo == null || !nodo.isObject()) {
-                return null;
+                return USUARIO_INVALIDO;
             }
             String valor = nodo.path("username").asText(null);
-            return valor == null || valor.isBlank() ? null : valor.trim();
+            if (valor == null || valor.isBlank()) {
+                return USUARIO_INVALIDO;
+            }
+            String username = valor.trim();
+            return username.length() > MAX_USERNAME ? USUARIO_INVALIDO : username;
         } catch (Exception ex) {
-            return null;
+            return USUARIO_INVALIDO;
         }
     }
 

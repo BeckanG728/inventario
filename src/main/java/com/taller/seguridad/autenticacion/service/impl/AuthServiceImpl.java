@@ -54,8 +54,9 @@ public class AuthServiceImpl implements AuthService {
                 .orElseThrow(() -> new IllegalStateException("Rol no configurado: " + role.name()));
 
         Usuario usuario = new Usuario(username, passwordEncoder.encode(request.password()), rol);
-        usuario.setCambioPasswordPendiente(
-                request.cambioPasswordPendiente() == null || request.cambioPasswordPendiente());
+        // Política de servidor: el primer acceso siempre exige cambiar la clave,
+        // independientemente del booleano que envíe el cliente.
+        usuario.setCambioPasswordPendiente(true);
         Usuario saved = usuarioRepository.save(usuario);
 
         return userMapper.toRegisterResponse(saved);

@@ -1,6 +1,7 @@
 package com.taller.seguridad.autenticacion.security;
 
 import com.taller.seguridad.api.ActorAutenticado;
+import com.taller.seguridad.ratelimit.filter.RateLimitPaths;
 import com.taller.seguridad.usuario.service.UsuarioDetailsService;
 import io.jsonwebtoken.Claims;
 import io.jsonwebtoken.ExpiredJwtException;
@@ -52,8 +53,8 @@ public class JwtAuthFilter extends OncePerRequestFilter {
                     log.warn("Usuario inactivo — URI: {}", request.getRequestURI());
                     reject(request, TokenAuthenticationEntryPoint.ACCOUNT_DISABLED);
                 } else if (detalles.cambioPasswordPendiente()
-                        && !RUTA_LOGIN.equals(request.getRequestURI())
-                        && !RUTA_CAMBIO_PASSWORD.equals(request.getRequestURI())) {
+                        && !RUTA_LOGIN.equals(RateLimitPaths.normalizar(request.getRequestURI()))
+                        && !RUTA_CAMBIO_PASSWORD.equals(RateLimitPaths.normalizar(request.getRequestURI()))) {
                     log.warn("Cambio de contraseña pendiente — URI: {}", request.getRequestURI());
                     reject(request, TokenAuthenticationEntryPoint.CAMBIO_PASSWORD_PENDIENTE);
                 } else if (versionSesion(claims) != detalles.versionSesion()) {

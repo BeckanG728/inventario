@@ -28,14 +28,6 @@ public class AlertaServiceImpl implements AlertaService {
                 .toList();
     }
 
-    @Override
-    public String resumir(List<AlertaStock> alertas) {
-        if (alertas.isEmpty()) {
-            return MENSAJE_SIN_ALERTAS;
-        }
-        return "Hay " + alertas.size() + " producto(s) con bajo stock";
-    }
-
     private AlertaStock toAlerta(ProductoResponse producto) {
         return new AlertaStock(
                 producto.codigo(),

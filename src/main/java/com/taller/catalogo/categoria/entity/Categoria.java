@@ -3,6 +3,7 @@ package com.taller.catalogo.categoria.entity;
 import com.taller.catalogo.unidad.entity.Unidad;
 import jakarta.persistence.*;
 import lombok.Getter;
+import lombok.Setter;
 
 import java.util.LinkedHashSet;
 import java.util.Set;
@@ -23,6 +24,7 @@ public class Categoria {
     private String descripcion;
 
     @Column(nullable = false)
+    @Setter
     private boolean activo = true;
 
     /** Unidades válidas para los productos de esta categoría (tabla categoria_unidad). */

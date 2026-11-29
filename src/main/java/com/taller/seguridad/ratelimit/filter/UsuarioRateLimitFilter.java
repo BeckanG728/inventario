@@ -31,7 +31,7 @@ public class UsuarioRateLimitFilter extends OncePerRequestFilter {
 
     @Override
     protected boolean shouldNotFilter(HttpServletRequest request) {
-        String uri = request.getRequestURI();
+        String uri = RateLimitPaths.normalizar(request.getRequestURI());
         return RateLimitPaths.esExcluido(uri) || RateLimitPaths.LOGIN.equals(uri);
     }
 
@@ -45,14 +45,13 @@ public class UsuarioRateLimitFilter extends OncePerRequestFilter {
         }
 
         String uri = request.getRequestURI();
-        boolean swagger = RateLimitPaths.esSwagger(uri);
-        int limite = swagger ? properties.getSwagger() : properties.getUsuario();
+        int limite = properties.getUsuario();
         Duration ventana = Duration.ofSeconds(properties.getVentanaUsuarioSegundos());
         RateLimitStore.Resultado resultado = store.incrementar("usuario:" + actor.id(), ventana);
 
         if (resultado.contador() > limite) {
             publisher.publishEvent(new SeguridadRechazoEvent(
-                    swagger ? "USUARIO_SWAGGER" : "USUARIO",
+                    "USUARIO",
                     RateLimitPaths.ip(request),
                     actor.username(),
                     uri,

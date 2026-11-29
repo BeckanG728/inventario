@@ -1,5 +1,6 @@
 package com.taller.auditoria.specification;
 
+import com.taller.compartido.FiltroLike;
 import com.taller.compartido.ZonaHorariaNegocio;
 
 import com.taller.auditoria.domain.AuditoriaOperacion;
@@ -30,9 +31,9 @@ public final class AuditoriaSpecification {
             spec = spec.and((root, query, cb) -> cb.lessThan(root.get("fecha"), finExclusivo));
         }
         if (actor != null && !actor.isBlank()) {
-            String patron = "%" + actor.trim().toLowerCase(Locale.ROOT) + "%";
+            String patron = FiltroLike.contiene(actor.trim());
             spec = spec.and((root, query, cb) ->
-                    cb.like(cb.lower(root.get("actorUsername")), patron));
+                    cb.like(cb.lower(root.get("actorUsername")), patron, FiltroLike.ESCAPE));
         }
         if (tipo != null && !tipo.isBlank()) {
             AuditoriaTipo filtroTipo = parsearTipo(tipo);

@@ -12,6 +12,13 @@ la parte de negocio y remiten a los documentos especializados para las partes tr
 
 Las reglas RN401 a RN403 y RN406 no existen en la numeración original.
 
+Algunas reglas conservan su número, pero su contenido se documenta en otro lugar: `RN101` (código del producto) en
+[CONFIGURACION_TECNICA.md](CONFIGURACION_TECNICA.md) §6 y [VALIDACIONES.md](VALIDACIONES.md) §4; `RN103` en las
+reglas `RN501` a `RN507` (§6 de este documento); `RN104` en `RN301` y en [VALIDACIONES.md](VALIDACIONES.md) §4;
+`RN109` (RUC) en [VALIDACIONES.md](VALIDACIONES.md) §3; `RN110` a `RN113` y `RN117` en
+[POLITICAS_DE_SEGURIDAD.md](POLITICAS_DE_SEGURIDAD.md) §3 y §4; y `RN114` y `RN116` en
+[CONFIGURACION_TECNICA.md](CONFIGURACION_TECNICA.md) §1 y §2.
+
 ## 1. Seguridad operativa
 
 ### RN107 — Administración exclusiva del catálogo
@@ -66,15 +73,18 @@ Las reglas RN401 a RN403 y RN406 no existen en la numeración original.
   registrados.
 - **Consecuencia:** el producto deja de estar activo, pero sus datos y movimientos permanecen disponibles para
   consulta y trazabilidad.
-- **Reactivación:** un producto desactivado puede volver a activarse (`PATCH /api/productos/{id}/activar`), siempre
-  que su categoría y su proveedor estén activos. La reactivación no altera el stock ni el historial.
+- **Reactivación:** un producto desactivado puede volver a activarse (`PATCH /api/productos/{id}/status` con
+  `activo=true`), siempre que su categoría y su proveedor estén activos. La reactivación no altera el stock ni el
+  historial. Categorías y proveedores usan el mismo endpoint de estado, pero no pueden desactivarse mientras tengan
+  productos activos.
 
 ### RN118 — Restricciones de edición con historial
 
 - **Enunciado:** Cuando un producto ya tiene movimientos registrados, solo se pueden modificar su nombre, su
-  descripción, su presentación comercial y su factor. **La unidad base es inmutable** (RN502). El código, la
-  categoría, el proveedor, el stock mínimo y el estado activo deben permanecer sin cambios.
-- **Condiciones:** la edición completa del producto debe enviar esos campos con sus valores actuales. La
+  descripción, su presentación comercial y su factor. **La unidad base es inmutable** (RN502). El código lo genera
+  el sistema y no se envía; la categoría, el proveedor y el stock mínimo deben permanecer sin cambios. El estado
+  activo no se edita en esta operación: solo cambia con el endpoint de estado (RN108).
+- **Condiciones:** la edición completa del producto debe enviar la categoría, el proveedor y el stock mínimo con sus valores actuales. La
   actualización específica del stock mínimo es una excepción: se realiza directamente y no comprueba el historial de
   movimientos.
 - **Consecuencia:** se rechaza la edición completa si se intenta cambiar un campo no permitido; la actualización
@@ -197,7 +207,7 @@ Las reglas RN401 a RN403 y RN406 no existen en la numeración original.
   cero y menor o igual al mínimo) o `SIN_STOCK` (stock actual cero).
 - **Condiciones:** es una clasificación derivada, calculada al consultar; no se persiste.
 - **Consecuencia:** es la regla compartida por el filtro `estadoStock` de `GET /api/monitoreo/existencias` y por el cálculo de
-  cantidad sugerida de `GET /api/monitoreo/alertas`.
+  cantidad sugerida del bloque `alertas` del dashboard (`GET /api/dashboard`).
 - **Trazabilidad:** ver [CATALOGO_ENDPOINTS.md](CATALOGO_ENDPOINTS.md) §6.1.
 
 ## 5. Consultas, reportes y valoración
@@ -215,7 +225,7 @@ Las reglas RN401 a RN403 y RN406 no existen en la numeración original.
   histórica aunque el producto esté inactivo. Si un producto no tiene costo de última compra registrado, se
   identifica, se excluye del total y se informa la cantidad de productos excluidos.
 - **Condiciones:** la consulta no modifica datos. El valor estimado del inventario solo considera productos activos;
-  los reportes de movimientos y consumos conservan el histórico de productos inactivos.
+  el reporte de movimientos (que incluye los consumos) conserva el histórico de productos inactivos.
 - **Consecuencia:** el total excluye los productos sin costo y la respuesta informa cuántos quedaron fuera; la
   información histórica permanece consultable.
 - **Trazabilidad:** el mecanismo de transacción de solo lectura se documenta en

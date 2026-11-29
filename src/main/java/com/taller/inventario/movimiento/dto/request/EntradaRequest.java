@@ -1,6 +1,8 @@
 package com.taller.inventario.movimiento.dto.request;
 
+import jakarta.validation.constraints.DecimalMax;
 import jakarta.validation.constraints.Digits;
+import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Positive;
 import jakarta.validation.constraints.PositiveOrZero;
@@ -15,6 +17,7 @@ public record EntradaRequest(
         Long proveedorId,
 
         @Positive(message = "Cantidad debe ser mayor que cero")
+        @Max(value = 1_000_000, message = "La cantidad admite hasta 1,000,000 unidades")
         Integer cantidad,
 
         @NotNull(message = "El costo unitario es obligatorio")
@@ -28,6 +31,7 @@ public record EntradaRequest(
         Integer factorAplicado,
 
         @Positive(message = "La cantidad exacta debe ser mayor que cero")
+        @DecimalMax(value = "1000000", message = "La cantidad exacta admite hasta 1,000,000")
         @Digits(integer = 10, fraction = 4, message = "La cantidad exacta admite hasta 4 decimales")
         BigDecimal cantidadExacta
 ) {

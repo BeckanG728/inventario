@@ -39,7 +39,7 @@ Todos los errores controlados (excepciones de dominio, validación y seguridad) 
 | 400  | `VALIDATION_ERROR`         | `HttpMessageNotReadableException`                                           | Body JSON malformado o ilegible                                                  |
 | 400  | `VALIDATION_ERROR`         | `MissingServletRequestParameterException`                                   | Falta un parámetro obligatorio de consulta (incluye `details`)                    |
 | 400  | `VALIDATION_ERROR`         | `IllegalArgumentException`                                                  | Regla de negocio incumplida en un servicio                                       |
-| 400  | `INVALID_ROLE`             | `InvalidRoleException`                                                      | Rol inexistente o intento de registrar `ADMIN`                                   |
+| 400  | `INVALID_ROLE`             | `InvalidRoleException`                                                      | Rol inexistente, intento de registrar/promover a `ADMIN` o de modificar la cuenta `ADMIN` semilla |
 | 400  | `PASSWORD_ACTUAL_INVALIDA` | `PasswordActualIncorrectaException`                                         | Contraseña actual incorrecta en `/api/auth/cambiar-password` (no cierra la sesión) |
 | 401  | `INVALID_CREDENTIALS`      | `InvalidCredentialsException`                                               | Usuario o contraseña incorrectos en `/api/auth/login`                            |
 | 401  | `UNAUTHORIZED`             | `TokenAuthenticationEntryPoint`                                             | Petición a endpoint protegido sin cabecera `Authorization: Bearer`               |
@@ -53,7 +53,7 @@ Todos los errores controlados (excepciones de dominio, validación y seguridad) 
 | 404  | `NOT_FOUND`                | `NoResourceFoundException`                                                  | Ruta inexistente (con token válido; sin token responde 401)                      |
 | 409  | `USER_ALREADY_EXISTS`      | `UserAlreadyExistsException`                                                | Username ya registrado                                                           |
 | 409  | `ULTIMO_ADMIN_ACTIVO`      | `UltimoAdminActivoException`                                                | Intento de desactivar o cambiar el rol del último `ADMIN` activo                 |
-| 409  | `DUPLICATE_RESOURCE`       | `DuplicateResourceException`                                                | Categoría con nombre repetido (sin distinguir mayúsculas) o proveedor con RUC repetido |
+| 409  | `DUPLICATE_RESOURCE`       | `DuplicateResourceException`, `ConflictoIdempotenciaException`               | Categoría/RUC repetidos, o `Idempotency-Key` reutilizada con un body distinto (huella SHA-256) |
 | 409  | `DATA_INTEGRITY_VIOLATION` | `DataIntegrityViolationException`                                           | Violación de restricción de base de datos                                        |
 | 409  | `STOCK_INSUFICIENTE`       | `StockInsuficienteException`                                                | Consumo o descuento que dejaría el stock negativo                                |
 | 405  | `METHOD_NOT_ALLOWED`       | `HttpRequestMethodNotSupportedException`                                    | Método HTTP no soportado para la ruta (incluye cabecera `Allow`)                 |
@@ -85,12 +85,14 @@ La misma situación se reporta distinto según el endpoint. Esta tabla coincide 
 
 | Situación                                        | Endpoint                                                                                                  | Respuesta                 |
 |--------------------------------------------------|-----------------------------------------------------------------------------------------------------------|---------------------------|
-| Producto inexistente                             | `PUT /api/productos/{id}`, `PUT /api/productos/{id}/stock-minimo`, `PATCH /api/productos/{id}/desactivar`, `PATCH /api/productos/{id}/activar` | 404 `NOT_FOUND`           |
+| Producto inexistente                             | `PUT /api/productos/{id}`, `PUT /api/productos/{id}/stock-minimo`, `PATCH /api/productos/{id}/status` | 404 `NOT_FOUND`           |
 | Producto inexistente o inactivo                  | `POST /api/movimientos/entrada`, `POST /api/movimientos/ajuste`                                           | 404 `NOT_FOUND`           |
 | Producto inexistente o inactivo                  | `POST /api/consumos`                                                                                      | 400 `VALIDATION_ERROR`    |
 | Categoría o proveedor inexistente o inactivo     | `POST /api/productos`, `PUT /api/productos/{id}`                                                          | 400 `VALIDATION_ERROR`    |
 | Proveedor inexistente o inactivo                 | `POST /api/movimientos/entrada`                                                                           | 400 `VALIDATION_ERROR`    |
-| Categoría o proveedor inactivo al reactivar     | `PATCH /api/productos/{id}/activar`                                                                       | 400 `VALIDATION_ERROR`    |
+| Categoría o proveedor inactivo al reactivar     | `PATCH /api/productos/{id}/status` con `activo=true`                                                      | 400 `VALIDATION_ERROR`    |
+| Categoría/proveedor con productos activos       | `PATCH /api/categorias/{id}/status`, `PATCH /api/proveedores/{id}/status` con `activo=false`              | 400 `VALIDATION_ERROR`    |
+| Categoría o proveedor inexistente               | `PATCH /api/categorias/{id}/status`, `PATCH /api/proveedores/{id}/status`                                 | 404 `NOT_FOUND`           |
 | Código de producto duplicado                     | `POST /api/productos`, `PUT /api/productos/{id}`                                                          | 409 `DUPLICATE_RESOURCE`  |
 | Nombre de categoría o RUC de proveedor duplicado | `POST /api/categorias`, `POST /api/proveedores`                                                           | 409 `DUPLICATE_RESOURCE`  |
 | Username duplicado                               | `POST /api/auth/register`                                                                                 | 409 `USER_ALREADY_EXISTS` |

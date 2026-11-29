@@ -1,13 +1,16 @@
-package com.taller.reportes.consulta.service;
+package com.taller.reportes.consulta.util;
 
 import com.taller.reportes.dto.response.ValorInventarioDetalle;
 import com.taller.reportes.dto.response.ValorInventarioResponse;
+
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.util.ArrayList;
 import java.util.List;
 
-/** Lógica pura (sin Spring ni BD): RN407 y RN408. */
+/**
+ * Lógica pura (sin Spring ni BD): RN407 y RN408.
+ */
 public final class ValorInventarioCalculator {
 
     public record Item(String codigo, String nombre, int stockActual, BigDecimal costoUltimaCompra) {

@@ -3,28 +3,26 @@ package com.taller.configuracion;
 import com.taller.catalogo.producto.controller.ProductoController;
 import com.taller.catalogo.producto.dto.response.ProductoResponse;
 import com.taller.catalogo.producto.service.ProductoService;
-import com.taller.monitoreo.service.AlertaService;
-import com.taller.monitoreo.controller.MonitoreoController;
-import com.taller.catalogo.stockminimo.controller.StockMinimoController;
-import com.taller.catalogo.stockminimo.service.StockMinimoService;
-import com.taller.monitoreo.service.ExistenciaService;
-import com.taller.reportes.consulta.controller.ReporteController;
-import com.taller.reportes.consulta.service.InventarioValorService;
-import com.taller.reportes.exportacion.service.ReporteExportService;
 import com.taller.inventario.api.impl.OperacionIdempotente;
 import com.taller.inventario.movimiento.controller.MovimientoController;
 import com.taller.inventario.movimiento.service.MovimientoService;
 import com.taller.inventario.movimiento.service.ReporteMovimientosService;
+import com.taller.monitoreo.controller.MonitoreoController;
+import com.taller.monitoreo.service.AlertaService;
+import com.taller.monitoreo.service.ExistenciaService;
+import com.taller.reportes.consulta.controller.ReporteController;
+import com.taller.reportes.consulta.service.InventarioValorService;
 import com.taller.reportes.dashboard.controller.DashboardController;
 import com.taller.reportes.dashboard.service.DashboardService;
 import com.taller.reportes.estadisticas.controller.EstadisticasController;
 import com.taller.reportes.estadisticas.service.EstadisticasService;
-import com.taller.seguridad.usuario.service.UsuarioDetailsService;
-import com.taller.seguridad.ratelimit.config.RateLimitProperties;
-import com.taller.seguridad.ratelimit.store.InMemoryRateLimitStore;
+import com.taller.reportes.exportacion.service.ReporteExportService;
 import com.taller.seguridad.autenticacion.security.ErrorResponseWriter;
 import com.taller.seguridad.autenticacion.security.JwtUtil;
 import com.taller.seguridad.autenticacion.security.TokenAuthenticationEntryPoint;
+import com.taller.seguridad.ratelimit.config.RateLimitProperties;
+import com.taller.seguridad.ratelimit.store.InMemoryRateLimitStore;
+import com.taller.seguridad.usuario.service.UsuarioDetailsService;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
@@ -46,7 +44,6 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @WebMvcTest(controllers = {
         ProductoController.class,
         MonitoreoController.class,
-        StockMinimoController.class,
         DashboardController.class,
         MovimientoController.class,
         ReporteController.class,
@@ -61,11 +58,9 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
         "JWT_EXPIRACION_SEGUNDOS=3600",
         "ADMIN_USERNAME=admin",
         "ADMIN_PASSWORD=Password123!",
-        "ALERTAS_CRON=0 0 * * * ?",
         "RATE_LIMIT_LOGIN_IP=20",
         "RATE_LIMIT_LOGIN_USERNAME=10",
         "RATE_LIMIT_USUARIO=200",
-        "RATE_LIMIT_SWAGGER=1000",
         "RATE_LIMIT_VENTANA_LOGIN_SEGUNDOS=60",
         "RATE_LIMIT_VENTANA_USUARIO_SEGUNDOS=60"
 })
@@ -88,9 +83,6 @@ class SecurityAccessTest {
 
     @MockitoBean
     private AlertaService alertaService;
-
-    @MockitoBean
-    private StockMinimoService stockMinimoService;
 
     @MockitoBean
     private DashboardService dashboardService;
@@ -129,7 +121,6 @@ class SecurityAccessTest {
     void endpointsModificados_sinToken_devuelven401() throws Exception {
         mockMvc.perform(get("/api/productos")).andExpect(status().isUnauthorized());
         mockMvc.perform(get("/api/monitoreo/existencias")).andExpect(status().isUnauthorized());
-        mockMvc.perform(get("/api/monitoreo/alertas")).andExpect(status().isUnauthorized());
         mockMvc.perform(get("/api/dashboard")).andExpect(status().isUnauthorized());
         mockMvc.perform(get("/api/movimientos")).andExpect(status().isUnauthorized());
         mockMvc.perform(get("/api/estadisticas")).andExpect(status().isUnauthorized());
@@ -147,7 +138,6 @@ class SecurityAccessTest {
                 .andExpect(jsonPath("$.endpoint").value("/api/productos"));
 
         mockMvc.perform(get("/api/monitoreo/existencias")).andExpect(status().isForbidden());
-        mockMvc.perform(get("/api/monitoreo/alertas")).andExpect(status().isForbidden());
     }
 
     // --- T4 y T5: ADMIN excluido de dashboard, reportes y estadísticas -> 403 FORBIDDEN ---
@@ -176,7 +166,6 @@ class SecurityAccessTest {
     @WithMockUser(roles = "MECANICO")
     void mecanico_consultasInventario() throws Exception {
         mockMvc.perform(get("/api/productos")).andExpect(status().isOk());
-        mockMvc.perform(get("/api/monitoreo/alertas")).andExpect(status().isOk());
         mockMvc.perform(get("/api/monitoreo/existencias")).andExpect(status().isOk());
     }
 
@@ -187,7 +176,6 @@ class SecurityAccessTest {
     void jefeTaller_todosLosEndpointsModificados_permiteAcceso() throws Exception {
         mockMvc.perform(get("/api/productos")).andExpect(status().isOk());
         mockMvc.perform(get("/api/monitoreo/existencias")).andExpect(status().isOk());
-        mockMvc.perform(get("/api/monitoreo/alertas")).andExpect(status().isOk());
         mockMvc.perform(get("/api/dashboard")).andExpect(status().isOk());
         mockMvc.perform(get("/api/movimientos")).andExpect(status().isOk());
         mockMvc.perform(get("/api/estadisticas")).andExpect(status().isOk());
@@ -205,8 +193,8 @@ class SecurityAccessTest {
     @Test
     @WithMockUser(roles = "JEFE_TALLER")
     void jefeTaller_stockMinimo_devuelve200() throws Exception {
-        org.mockito.Mockito.when(stockMinimoService.actualizarStockMinimo(
-                org.mockito.ArgumentMatchers.anyLong(), org.mockito.ArgumentMatchers.anyInt()))
+        org.mockito.Mockito.when(productoService.actualizarStockMinimo(
+                        org.mockito.ArgumentMatchers.anyLong(), org.mockito.ArgumentMatchers.anyInt()))
                 .thenReturn(new ProductoResponse(1L, null, null, null,
                         0, 5, false, null, true, null, null, null, null,
                         null, null, null, null, null, null));

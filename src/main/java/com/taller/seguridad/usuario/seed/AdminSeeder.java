@@ -1,6 +1,6 @@
 package com.taller.seguridad.usuario.seed;
 
-import com.taller.seguridad.config.SeguridadProperties;
+import com.taller.seguridad.config.AdminProperties;
 import com.taller.seguridad.usuario.entity.Rol;
 import com.taller.seguridad.usuario.entity.Usuario;
 import com.taller.seguridad.usuario.repository.RolRepository;
@@ -23,13 +23,13 @@ public class AdminSeeder implements ApplicationRunner {
     public AdminSeeder(UsuarioRepository usuarioRepository,
                        RolRepository rolRepository,
                        PasswordEncoder passwordEncoder,
-                       SeguridadProperties appConfig) {
+                       AdminProperties appConfig) {
         this.usuarioRepository = usuarioRepository;
         this.rolRepository = rolRepository;
         this.passwordEncoder = passwordEncoder;
-        this.adminUsername = appConfig.getAdminUsername() == null
-                ? null : appConfig.getAdminUsername().trim();
-        this.adminPassword = appConfig.getAdminPassword();
+        this.adminUsername = appConfig.username() == null
+                ? null : appConfig.username().trim();
+        this.adminPassword = appConfig.password();
     }
 
     @Override
@@ -42,13 +42,27 @@ public class AdminSeeder implements ApplicationRunner {
             throw new IllegalStateException("FATAL: ADMIN_PASSWORD es obligatorio y no puede estar vacío");
         }
         if (usuarioRepository.existsByUsername(adminUsername)) {
+            validarAdminUnico();
             return;
         }
         Rol adminRole = rolRepository.findByNombre("ADMIN")
                 .orElseThrow(() -> new IllegalStateException("FATAL: el rol ADMIN no existe, revisar migración V1"));
         Usuario admin = new Usuario(adminUsername,
                 passwordEncoder.encode(adminPassword), adminRole);
-        admin.setCambioPasswordPendiente(false);
+        // Admin activo y con una contraseña de entorno provisional.
+        admin.setActivo(true);
+        admin.setCambioPasswordPendiente(true);
         usuarioRepository.save(admin);
+        validarAdminUnico();
+    }
+
+    private void validarAdminUnico() {
+        long total = usuarioRepository.countByRolNombre("ADMIN");
+        long activos = usuarioRepository.countByActivoTrueAndRolNombre("ADMIN");
+        if (total != 1 || activos != 1) {
+            throw new IllegalStateException(
+                    "FATAL: debe existir exactamente un usuario ADMIN activo (el de la semilla); "
+                    + "encontrados " + total + " (activos: " + activos + ")");
+        }
     }
 }

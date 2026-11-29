@@ -8,6 +8,7 @@ import com.taller.compartido.EstadoStock;
 import com.taller.monitoreo.dto.request.ExistenciaConsultaFiltros;
 import com.taller.monitoreo.dto.response.ExistenciaConsultaResponse;
 import com.taller.monitoreo.service.ExistenciaService;
+import com.taller.seguridad.api.RolesSeguridad;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
@@ -51,13 +52,15 @@ public class ExistenciaServiceImpl implements ExistenciaService {
             consulta = consulta.and(ProductoSpecification.estadoStock(filtros.estadoStock()));
         }
 
+        boolean ocultarCostos = RolesSeguridad.esMecanico();
         return productoRepository.findAll(consulta, pageable)
                 .map(producto -> {
                     EstadoStock estado = EstadoStock.de(producto.getStockActual(), producto.getStockMinimo());
-                    return ExistenciaConsultaResponse.desde(
+                    ExistenciaConsultaResponse respuesta = ExistenciaConsultaResponse.desde(
                             productoMapper.toResponse(producto),
                             estado,
                             estado.cantidadSugerida(producto.getStockActual(), producto.getStockMinimo()));
+                    return ocultarCostos ? respuesta.sinCosto() : respuesta;
                 });
     }
 }

@@ -14,7 +14,7 @@ códigos HTTP se documentan en [CATALOGO_ENDPOINTS.md](CATALOGO_ENDPOINTS.md) y 
 |----|----------|-----------|--------|-------------|
 | VAL-AUTH-01 | `username` (registro) | Obligatorio; entre 3 y 20 caracteres; solo letras, números y `_` (`^[a-zA-Z0-9_]{3,20}$`) | RN113 | `400 VALIDATION_ERROR` |
 | VAL-AUTH-02 | `username` (registro) | Único; no puede existir otro usuario con el mismo valor | RN112 | `409 USER_ALREADY_EXISTS` |
-| VAL-AUTH-03 | `password` (registro) | Obligatoria; mínimo 8 caracteres; al menos una mayúscula y un número | RN113 | `400 VALIDATION_ERROR` |
+| VAL-AUTH-03 | `password` (registro) | Obligatoria; entre 8 y 64 caracteres; al menos una mayúscula y un número | RN113 | `400 VALIDATION_ERROR` |
 | VAL-AUTH-04 | `role` (registro) | Obligatorio; solo letras mayúsculas y `_` (`^[A-Z_]+$`); valores admitidos: `JEFE_TALLER` y `MECANICO` | RN111 | `400 VALIDATION_ERROR`; `400 INVALID_ROLE` si el valor no es un rol admitido |
 | VAL-AUTH-05 | `role` (registro) | `ADMIN` no puede asignarse mediante el registro; es un usuario semilla | RN111 | `400 INVALID_ROLE` |
 | VAL-AUTH-06 | `username` (login) | Obligatorio; máximo 50 caracteres | Contrato de API | `400 VALIDATION_ERROR` |
@@ -58,8 +58,10 @@ restricción única de la base de datos.
 | VAL-PROD-10 | `nuevoStockMinimo` | Obligatorio; entero mayor o igual que 0 en la actualización específica del stock mínimo | RN104 | `400 VALIDATION_ERROR` |
 | VAL-PROD-11 | `stockActual` | No forma parte de los datos de alta o edición; el stock inicial es 0 y solo cambia por movimientos | RN106 | No se acepta como dato editable |
 | VAL-PROD-12 | Alias de identificadores | `idCategoria`, `categoriaId`, `idProveedor` y `proveedorId` se aceptan como alias de `id_categoria` e `id_proveedor` | Contrato de API | — |
-| VAL-PROD-13 | Edición con historial | Con movimientos registrados, la unidad base es inmutable; solo se aceptan cambios en `nombre`, `descripcion`, presentación y factor; `stockMinimo`, `activo`, categoría y proveedor deben enviarse sin cambios | RN118 | `400 VALIDATION_ERROR` |
-| VAL-PROD-14 | Reactivación (`PATCH /api/productos/{id}/activar`) | No lleva body; el producto debe existir y su categoría y proveedor deben estar activos. Si ya está activo, no cambia nada | RN108 | `404 NOT_FOUND` si no existe; `400 VALIDATION_ERROR` si la categoría o el proveedor están inactivos |
+| VAL-PROD-13 | Edición con historial | Con movimientos registrados, la unidad base es inmutable; solo se aceptan cambios en `nombre`, `descripcion`, presentación y factor; `stockMinimo`, categoría y proveedor deben enviarse sin cambios. `activo` no es editable por esta vía | RN118 | `400 VALIDATION_ERROR` |
+| VAL-PROD-14 | Estado (`PATCH /api/productos/{id}/status`) | Body `{ "activo": boolean }` obligatorio. El producto debe existir; al activar, su categoría y proveedor deben estar activos. Idempotente | RN108 | `404 NOT_FOUND` si no existe; `400 VALIDATION_ERROR` si la categoría o el proveedor están inactivos |
+| VAL-CAT-05 | Estado (`PATCH /api/categorias/{id}/status`) | Body `{ "activo": boolean }`; no se puede desactivar si tiene productos activos | RN108 | `404 NOT_FOUND`; `400 VALIDATION_ERROR` si tiene productos activos |
+| VAL-PRV-05 | Estado (`PATCH /api/proveedores/{id}/status`) | Body `{ "activo": boolean }`; no se puede desactivar si tiene productos activos | RN108 | `404 NOT_FOUND`; `400 VALIDATION_ERROR` si tiene productos activos |
 
 La categoría y el proveedor se validan al crear el producto y cuando la edición propone uno distinto. Si el
 producto conserva la referencia actual, no se vuelve a exigir que esta esté activa.

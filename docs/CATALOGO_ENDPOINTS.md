@@ -10,7 +10,7 @@ y [REQUISITOS_FUNCIONALES.md](REQUISITOS_FUNCIONALES.md).
 - **Prefijo global:** `/api`
 - **Convención de rutas:** los dominios de escritura exponen una raíz plana por entidad (`/api/productos`,
   `/api/movimientos`, `/api/consumos`); los dominios de consulta agrupan sus recursos bajo un namespace
-  (`/api/reportes/*`, `/api/monitoreo/{alertas,existencias}`).
+  (`/api/reportes/*`, `/api/monitoreo/existencias`).
 - **Base URL:** `http://<host>:${SERVER_PORT}`
 - **Formato:** `application/json`
 - **Autenticación:** JWT en cabecera `Authorization: Bearer <token>`
@@ -22,7 +22,7 @@ y [REQUISITOS_FUNCIONALES.md](REQUISITOS_FUNCIONALES.md).
 |---------------|--------------------------------------------------------------------------------------------------------------------------------------------------------|
 | `ADMIN`       | Usuario semilla. Único rol que puede registrar usuarios. No puede asignarse mediante `/api/auth/register`.                                             |
 | `JEFE_TALLER` | Administra catálogo, productos, entradas y ajustes de inventario.                                                                                      |
-| `MECANICO`    | Registra consumos y consulta productos, existencias y alertas. No accede a dashboard, reportes ni estadísticas. No modifica catálogo ni stock directo. |
+| `MECANICO`    | Registra consumos y consulta productos y existencias. No accede a dashboard, reportes ni estadísticas. No modifica catálogo ni stock directo. |
 
 ## 2. Resumen de endpoints y matriz de acceso
 
@@ -48,14 +48,15 @@ y [REQUISITOS_FUNCIONALES.md](REQUISITOS_FUNCIONALES.md).
 | Productos       | GET    | `/api/productos`                     |  ❌   |     ✅      |    ✅    |    —    |
 | Productos       | PUT    | `/api/productos/{id}`                |  ❌   |     ✅      |    ❌    |    —    |
 | Productos       | PUT    | `/api/productos/{id}/stock-minimo`   |  ❌   |     ✅      |    ❌    |    —    |
-| Productos       | PATCH  | `/api/productos/{id}/desactivar`     |  ❌   |     ✅      |    ❌    |    —    |
-| Productos       | PATCH  | `/api/productos/{id}/activar`        |  ❌   |     ✅      |    ❌    |    —    |
+| Productos       | PATCH  | `/api/productos/{id}/status`         |  ❌   |     ✅      |    ❌    |    —    |
+| Categorías      | PATCH  | `/api/categorias/{id}/status`        |  ❌   |     ✅      |    ❌    |    —    |
+| Proveedores     | PATCH  | `/api/proveedores/{id}/status`       |  ❌   |     ✅      |    ❌    |    —    |
 | Monitoreo       | GET    | `/api/monitoreo/existencias`                   |  ❌   |     ✅      |    ✅    |    —    |
 | Inventario      | POST   | `/api/movimientos/entrada`                      |  ❌   |     ✅      |    ❌    |    —    |
 | Inventario      | POST   | `/api/movimientos/ajuste`                       |  ❌   |     ✅      |    ❌    |    —    |
 | Inventario      | POST   | `/api/consumos`                      |  ❌   |     ✅      |    ✅    |    —    |
 | Inventario      | GET    | `/api/consumos/productos-frecuentes` |  ❌   |     ✅      |    ✅    |    —    |
-| Monitoreo       | GET    | `/api/monitoreo/alertas`                       |  ❌   |     ✅      |    ✅    |    —    |
+| Inventario      | GET    | `/api/movimientos/productos-frecuentes` |  ❌   |     ✅      |    ❌    |    —    |
 | Dashboard       | GET    | `/api/dashboard`                     |  ❌   |     ✅      |    ❌    |    —    |
 | Inventario      | GET    | `/api/movimientos`                   |  ❌   |     ✅      |    ❌    |    —    |
 | Reportes        | GET    | `/api/reportes/valor-inventario`     |  ❌   |     ✅      |    ❌    |    —    |
@@ -79,9 +80,9 @@ Registra un usuario con rol `JEFE_TALLER` o `MECANICO`. El rol `ADMIN` está pro
 | Campo      | Tipo   | Obligatorio | Validación                                                               |
 |------------|--------|-------------|--------------------------------------------------------------------------|
 | `username` | string | Sí          | 3–20 caracteres; solo letras, números y `_`                              |
-| `password` | string | Sí          | Mínimo 8 caracteres; al menos una mayúscula y un número                  |
+| `password` | string | Sí          | Entre 8 y 64 caracteres; al menos una mayúscula y un número              |
 | `role`     | string | Sí          | Solo letras mayúsculas y `_`; valores válidos: `JEFE_TALLER`, `MECANICO` |
-| `cambioPasswordPendiente` | boolean | No | Default `true` si se omite; `false` la fija como contraseña definitiva |
+| `cambioPasswordPendiente` | boolean | No | Se ignora: el servidor siempre lo fija en `true` y el usuario debe cambiar la contraseña en su primer acceso |
 
 ```json
 {
@@ -155,7 +156,7 @@ Reemplaza la contraseña temporal del propio usuario autenticado. Es la única o
 | Campo           | Tipo   | Obligatorio | Validación                                                              |
 |-----------------|--------|-------------|-------------------------------------------------------------------------|
 | `passwordActual` | string | Sí          | No vacío; se compara con el hash almacenado                             |
-| `nuevaPassword`  | string | Sí          | Mínimo 8 caracteres; al menos una mayúscula y un número                 |
+| `nuevaPassword`  | string | Sí          | Entre 8 y 64 caracteres; al menos una mayúscula y un número             |
 
 ```json
 {
@@ -212,13 +213,13 @@ Cambia el rol y el estado activo. No existe borrado físico: enviar `activo: fal
 { "role": "MECANICO", "activo": false }
 ```
 
-No se puede desactivar ni cambiar de rol al último `ADMIN` activo: responde `409 ULTIMO_ADMIN_ACTIVO`. Los cambios de rol y estado se reflejan en la siguiente petición porque `JwtAuthFilter` recarga al usuario desde la base de datos en cada request.
+La cuenta `ADMIN` semilla es inmutable: cualquier `PUT` sobre ella responde `400 INVALID_ROLE` (solo puede cambiar su contraseña). Tampoco se puede promover a otro usuario a `ADMIN` (`400 INVALID_ROLE`). Los cambios de rol y estado de los demás usuarios se reflejan en la siguiente petición porque `JwtAuthFilter` recarga al usuario desde la base de datos en cada request.
 
 - **Errores:** `400 VALIDATION_ERROR`, `400 INVALID_ROLE`, `401`, `403 FORBIDDEN`, `404 NOT_FOUND`, `409 ULTIMO_ADMIN_ACTIVO`.
 
 #### PATCH `/api/usuarios/{id}/password`
 
-Restablece la contraseña. La nueva contraseña debe tener al menos 8 caracteres, una mayúscula y un número. El campo opcional `cambioPasswordPendiente` (default `true`) permite al ADMIN fijarla como definitiva con `false`. El endpoint incrementa `versionSesion`, por lo que cierra las sesiones/tokens anteriores del usuario. Responde el `UsuarioResponse` actualizado.
+Restablece la contraseña. La nueva contraseña debe tener entre 8 y 64 caracteres, una mayúscula y un número. El campo `cambioPasswordPendiente` se ignora: el servidor siempre lo fija en `true`, por lo que el usuario deberá cambiar la clave en su próximo acceso. El endpoint incrementa `versionSesion`, por lo que cierra las sesiones/tokens anteriores del usuario. Responde el `UsuarioResponse` actualizado.
 
 ```json
 { "password": "NuevaPass123", "cambioPasswordPendiente": true }
@@ -272,7 +273,7 @@ tokens ni cuerpos de petición.
 
 - **Errores:** `400 VALIDATION_ERROR` (rango invertido, `tipo` inválido), `401`, `403 FORBIDDEN`.
 
-### 3.5 Limitación de frecuencia
+### 3.6 Limitación de frecuencia
 
 Todas las rutas `/api/**` pueden responder `429 RATE_LIMIT_EXCEEDED` con la cabecera `Retry-After` en segundos. El
 cuerpo usa el contrato de `docs/TABLA_ERRORES.md`. Los rechazos se publican como eventos de seguridad y se registran en
@@ -283,7 +284,6 @@ el log, no en la auditoría de operaciones.
 | `POST /api/auth/login` | IP de origen (con `X-Forwarded-For` o `X-Real-IP` si existen) | Por ventana | `RATE_LIMIT_LOGIN_IP` |
 | `POST /api/auth/login` | Username normalizado | Por ventana | `RATE_LIMIT_LOGIN_USERNAME` |
 | Resto de endpoints autenticados | `id` del usuario de la BD | Por ventana | `RATE_LIMIT_USUARIO` |
-| Swagger (`/swagger-ui/**`, `/v3/api-docs/**`, `/swagger-resources/**`, `/webjars/swagger-ui/**`) | `id` del usuario de la BD | Límite holgado | `RATE_LIMIT_SWAGGER` |
 
 Las ventanas se configuran con `RATE_LIMIT_VENTANA_LOGIN_SEGUNDOS` y `RATE_LIMIT_VENTANA_USUARIO_SEGUNDOS`.
 `/actuator/health` y `/error` están excluidos. El filtro de login corre antes de `JwtAuthFilter` y el de usuario
@@ -390,7 +390,8 @@ cuando no se aplica el filtro. Acceso: `JEFE_TALLER`.
 Listados ligeros y sin paginar de solo los registros activos, pensados para los combobox de filtros. Acceso:
 `JEFE_TALLER` y `MECANICO`. Devuelven `List<CategoriaResponse>` / `List<ProveedorResponse>`.
 
-> No existen endpoints para actualizar ni desactivar categorías/proveedores.
+> El estado de categorías y proveedores se cambia con `PATCH /api/categorias/{id}/status` y
+> `PATCH /api/proveedores/{id}/status` (misma convención que productos).
 
 ---
 
@@ -400,7 +401,7 @@ Listados ligeros y sin paginar de solo los registros activos, pensados para los 
 
 Crea un producto. El stock inicial siempre es `0`. El backend genera el `codigo` con el patrón `AAA-nnnn`: `AAA` son
 las tres primeras letras del nombre de la categoría y `nnnn` un correlativo por prefijo (por ejemplo `FIL-0001` para
-la categoría `Filtros`). El cliente no lo envía ni lo edita.
+la categoría `Filtros`). Las letras se toman sin tildes y en mayúsculas, y se completa con `X` si el nombre tiene menos de tres. El cliente no lo envía ni lo edita.
 
 - **Acceso:** `JEFE_TALLER`
 - **Body:**
@@ -464,7 +465,6 @@ Lista productos con paginación y filtros opcionales.
       "codigo": "FIL-0001",
       "nombre": "Filtro de aceite",
       "descripcion": "Filtro para motor 1.6L",
-      "unidadBaseId": 1,
       "stockActual": 25,
       "stockMinimo": 10,
       "stockCritico": false,
@@ -473,7 +473,13 @@ Lista productos con paginación y filtros opcionales.
       "categoriaId": 3,
       "categoriaNombre": "Filtros",
       "proveedorId": 7,
-      "proveedorRazonSocial": "Repuestos Andinos S.A."
+      "proveedorRazonSocial": "Repuestos Andinos S.A.",
+      "unidadBaseId": 1,
+      "unidadBaseCodigo": "UND",
+      "unidadBaseNombre": "Unidad",
+      "unidadPresentacionId": 9,
+      "unidadPresentacionCodigo": "CAJA",
+      "factorPresentacion": 12
     }
   ],
   "page": 0,
@@ -512,7 +518,6 @@ Actualiza un producto completo.
 | `unidadPresentacionId` | integer | No   | Presentación (`permiteFragmentacion = true`) válida para la categoría; si se omite, se quita la presentación |
 | `factorPresentacion` | integer | Si hay presentación | `> 0`; unidades base por presentación. Se omite si no hay presentación |
 | `stockMinimo`  | integer | Sí          | `>= 0`                                |
-| `activo`       | boolean | No          | Si se omite, conserva el valor actual |
 | `id_categoria` | integer | Sí          | `> 0`, existente y activa             |
 | `id_proveedor` | integer | Sí          | `> 0`, existente y activo             |
 
@@ -521,8 +526,9 @@ Actualiza un producto completo.
 
 > El `codigo` no se envía ni se edita: lo genera el backend y permanece inmutable.
 > Si el producto ya tiene movimientos registrados, la unidad base es inmutable; solo se pueden cambiar `nombre`,
-> `descripcion`, presentación y factor. `stockMinimo`, `activo`, categoría y proveedor deben enviarse sin cambios
-> (si no, `400`).
+> `descripcion`, presentación y factor. `stockMinimo`, categoría y proveedor deben enviarse sin cambios
+> (si no, `400`). El campo `activo` no forma parte del body: el estado solo se cambia con
+> `PATCH /api/productos/{id}/status` (§5.5).
 
 ---
 
@@ -551,29 +557,30 @@ Actualiza únicamente el stock mínimo.
 
 ---
 
-### 5.5 PATCH `/api/productos/{id}/desactivar`
+### 5.5 PATCH `/api/productos/{id}/status`
 
-Desactiva lógicamente un producto (`activo = false`).
+Cambia el estado activo de un producto con un único endpoint. Es idempotente: si ya está en el estado solicitado, responde 200 sin cambios.
 
 - **Acceso:** `JEFE_TALLER`
 - **Path:** `id` (integer, obligatorio)
-- **Body:** ninguno.
-- **Respuesta 200 OK:** `ProductoResponse` con `activo: false`.
-- **Errores:** `401`, `403 FORBIDDEN`, `404 NOT_FOUND`.
+- **Body:** `{ "activo": true | false }` (obligatorio)
+- **Respuesta 200 OK:** `ProductoResponse` con el estado aplicado.
+- **Errores:** `400 VALIDATION_ERROR` si se activa con la categoría o el proveedor inactivos, `401`, `403 FORBIDDEN`, `404 NOT_FOUND`.
 
-> La desactivación lógica se puede aplicar siempre, incluso si el producto tiene movimientos registrados (RN108).
+> Desactivar siempre es posible y conserva el historial (RN108). Reactivar exige categoría y proveedor activos.
+> Las antiguas rutas `/activar` y `/desactivar` ya no existen.
 
 ---
 
-### 5.5.1 PATCH `/api/productos/{id}/activar`
+### 5.5.1 PATCH `/api/categorias/{id}/status` y `/api/proveedores/{id}/status`
 
-Reactiva un producto desactivado (`activo = true`). Es idempotente: si ya está activo, responde 200 sin cambios.
+Mismo contrato que `/api/productos/{id}/status` para categorías y proveedores.
 
 - **Acceso:** `JEFE_TALLER`
-- **Path:** `id` (integer, obligatorio)
-- **Body:** ninguno.
-- **Respuesta 200 OK:** `ProductoResponse` con `activo: true`.
-- **Errores:** `400` si la categoría o el proveedor del producto están inactivos, `401`, `403 FORBIDDEN`, `404 NOT_FOUND`.
+- **Body:** `{ "activo": true | false }`
+- **Respuesta 200 OK:** `CategoriaResponse` / `ProveedorResponse` con el estado aplicado.
+- **Regla:** desactivar se rechaza con `400 VALIDATION_ERROR` si la entidad tiene productos activos; reactivar siempre es posible.
+- **Errores:** `401`, `403 FORBIDDEN`, `404 NOT_FOUND` si el id no existe.
 
 ---
 
@@ -585,23 +592,32 @@ Reactiva un producto desactivado (`activo = true`). Es idempotente: si ya está 
 | `codigo`               | string  | Código generado (`AAA-nnnn`), inmutable |
 | `nombre`               | string  | Nombre                                  |
 | `descripcion`          | string  | Descripción                             |
-| `unidadBaseCodigo`     | string  | Unidad base (`UND`, `GALON`, `BOTELLA`, ...); ver también `unidadBaseId`/`unidadBaseNombre` |
+| `unidadBaseId`         | integer | ID de la unidad base                    |
+| `unidadBaseCodigo`     | string  | Código de la unidad base (`UND`, `GALON`, `BOTELLA`, ...) |
+| `unidadBaseNombre`     | string  | Nombre de la unidad base                |
 | `stockActual`          | integer | Stock actual                            |
 | `stockMinimo`          | integer | Stock mínimo configurado                |
 | `stockCritico`         | boolean | `stockActual <= stockMinimo`            |
-| `costoUltimaCompra`    | number  | Último costo unitario; puede ser `null` |
+| `costoUltimaCompra`    | number  | Último costo unitario. La clave se omite si el valor es nulo y siempre se omite para `MECANICO` |
 | `activo`               | boolean | Estado lógico                           |
 | `categoriaId`          | integer | ID de categoría                         |
 | `categoriaNombre`      | string  | Nombre de categoría                     |
 | `proveedorId`          | integer | ID de proveedor                         |
 | `proveedorRazonSocial` | string  | Razón social del proveedor              |
+| `unidadPresentacionId` | integer | ID de la presentación comercial; `null` si no tiene |
+| `unidadPresentacionCodigo` | string | Código de la presentación (`CAJA`, `PAQUETE`, ...); `null` si no tiene |
+| `factorPresentacion`   | integer | Unidades base por presentación; `null` si no hay presentación |
 
 ---
 
 ## 6. Dominio: Inventario (movimientos)
 
-> La consulta de existencias se mantiene aquí por continuidad del documento, pero pertenece al dominio `monitoreo`
-> junto con las alertas (§7); ambos comparten la regla `EstadoStock`.
+> La consulta de existencias se mantiene aquí por continuidad del documento, pero pertenece al dominio `monitoreo`.
+> La clasificación `EstadoStock` es compartida por existencias y por el bloque de alertas del dashboard (§8).
+>
+> `POST /api/movimientos/entrada`, `POST /api/movimientos/ajuste` y `POST /api/consumos` aceptan la cabecera opcional
+> `Idempotency-Key` (UUID) para reintentos seguros; reutilizarla con otro cuerpo responde `409 DUPLICATE_RESOURCE`
+> (ver [CONFIGURACION_TECNICA.md](CONFIGURACION_TECNICA.md) §2.4).
 
 ### 6.1 GET `/api/monitoreo/existencias`
 
@@ -620,10 +636,11 @@ Listado operativo del stock. **Solo incluye productos activos**; no admite pará
 | `proveedorId` | integer | No          | —       | Filtra por ID de proveedor                               |
 | `estadoStock` | string  | No          | —       | `NORMAL`, `BAJO` o `SIN_STOCK`                           |
 
+- **Nota:** el filtro por proveedor se llama `proveedorId` aquí y `proveedor` en `GET /api/productos` (§5.2); ambos filtran por ID.
 - **Ejemplo:** `GET /api/monitoreo/existencias?categoria=3&estadoStock=BAJO&page=0&size=10`
 - **Respuesta 200 OK:** `PaginaResponse<ExistenciaConsultaResponse>` con los campos del producto más `estadoStock`
   (`NORMAL`, `BAJO`, `SIN_STOCK`) y `cantidadSugerida`. La clasificación y la sugerencia usan la misma regla que
-  `GET /api/monitoreo/alertas`.
+  el bloque `alertas.masUrgentes` del dashboard (§8).
 
 ```json
 {
@@ -847,13 +864,13 @@ consumidos, de modo que el usuario pueda agregarlos sin buscarlos en el catálog
   {
     "productoId": 12,
     "codigo": "FIL-0001",
-    "nombre": "Abrazadera Aston Martin Thema",
+    "nombre": "Filtro de aceite",
     "unidadBaseId": 1,
     "stockActual": 89,
     "stockMinimo": 10,
     "stockCritico": false,
     "estadoStock": "NORMAL",
-    "categoriaNombre": "Neumáticos",
+    "categoriaNombre": "Filtros",
     "vecesConsumido": 17,
     "unidadesConsumidas": 42
   }
@@ -869,33 +886,26 @@ consumidos, de modo que el usuario pueda agregarlos sin buscarlos en el catálog
 
 ---
 
-## 7. Dominio: Monitoreo (alertas)
+### 6.7 GET `/api/movimientos/productos-frecuentes`
 
-### 7.1 GET `/api/monitoreo/alertas`
+Atajo para los formularios de entrada y ajuste: devuelve los **5** productos activos con más movimientos de tipo
+`ENTRADA` en los últimos 90 días. Lo usan ambas pantallas como listado inicial; la búsqueda por nombre sigue en
+`GET /api/productos`.
 
-Lista los productos activos con bajo stock (`stockActual <= stockMinimo`), ordenados por cantidad sugerida descendente y
-luego por nombre.
-
-- **Acceso:** `JEFE_TALLER`, `MECANICO`
+- **Acceso:** `JEFE_TALLER`
 - **Parámetros:** ninguno.
-- **Respuesta 200 OK:**
-
-```json
-[
-  {
-    "codigo": "FIL-0001",
-    "nombre": "Filtro de aceite",
-    "stockActual": 4,
-    "stockMinimo": 10,
-    "cantidadSugerida": 6,
-    "proveedor": "Repuestos Andinos S.A."
-  }
-]
-```
-
-`cantidadSugerida = stockMinimo - stockActual`.
-
+- **Periodo:** últimos 90 días en `America/Lima`, convertidos a UTC. No configurable.
+- **Filtro:** solo productos activos; **no** se excluyen los que tienen stock en cero (a diferencia de consumos).
+- **Orden:** por número de entradas descendente, luego por nombre ascendente. Si no hay historial, por nombre.
+- **Respuesta 200 OK:** array de `ProductoResponse` (sin paginación), con proveedor, costo y unidades para precargar el formulario.
 - **Errores:** `401`, `403 FORBIDDEN`.
+
+---
+
+## 7. Dominio: Monitoreo
+
+El dominio no expone endpoints propios: `GET /api/monitoreo/existencias` se documenta en §6.1 por continuidad.
+Las alertas de bajo stock se calculan al consultar y se muestran en el bloque `alertas` del dashboard (§8.1).
 
 ---
 
@@ -942,7 +952,7 @@ Devuelve el resumen general del inventario, KPIs del mes, alertas y últimos mov
       "id": 101,
       "fecha": "2026-10-31T15:10:00Z",
       "tipo": "ENTRADA",
-      "productoCodigo": "FIL-001",
+      "productoCodigo": "FIL-0001",
       "productoNombre": "Filtro de aceite",
       "cantidad": 20,
       "variacion": 20,
@@ -1005,7 +1015,7 @@ Reporte de movimientos en un rango de fechas, con totales por tipo y paginación
       "costoUnitario": 8.50,
       "motivo": "Entrada de proveedor Repuestos Andinos S.A.",
       "productoId": 12,
-      "productoCodigo": "FIL-001",
+      "productoCodigo": "FIL-0001",
       "productoNombre": "Filtro de aceite",
       "consumoId": null,
       "usuarioId": 2,
@@ -1068,7 +1078,7 @@ Calcula el valor estimado del inventario activo: `stockActual * costoUltimaCompr
       "valorEstimadoProducto": 212.50
     },
     {
-      "codigo": "ACE-002",
+      "codigo": "ACE-0002",
       "nombre": "Aceite 5W-30",
       "stockActual": 10,
       "costoUltimaCompra": null,
@@ -1220,7 +1230,7 @@ reclasificación.
 | RN210 (M200-01) | Semántica de `cantidad` y `variacion` por tipo de movimiento | §6.4 |
 | RN211 (M200-02) | Desbordamiento al sumar cantidades repetidas en un consumo | §6.5 |
 | RN212 (M200-03) | Listado operativo de existencias: solo activos, filtros y paginación | §6.1 |
-| RN303 | Contenido mínimo de la alerta de bajo stock | §7.1 |
+| RN303 | Contenido mínimo de la alerta de bajo stock | §8.1 |
 | RN405 | Parámetros y validación de rangos de fechas y granularidad | §9.1, §10.1 |
 | RN409 (M400-01) | Cortes de fecha en `America/Lima` y respuestas en UTC | §9.1, §10.1 |
 | RN410 (M400-02) | Omisión de períodos sin movimientos y claves de período | §10.1 |

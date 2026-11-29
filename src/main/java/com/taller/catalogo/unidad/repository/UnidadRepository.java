@@ -14,8 +14,6 @@ public interface UnidadRepository extends JpaRepository<Unidad, Long> {
 
     List<Unidad> findByActivoTrueOrderByNombreAsc();
 
-    boolean existsByIdAndActivoTrue(Long id);
-
     @Query(value = """
             select u.* from unidad u
             join categoria_unidad cu on cu.unidad_id = u.id

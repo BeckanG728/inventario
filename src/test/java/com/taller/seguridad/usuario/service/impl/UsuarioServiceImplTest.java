@@ -10,7 +10,6 @@ import com.taller.seguridad.usuario.repository.RolRepository;
 import com.taller.seguridad.usuario.repository.UsuarioRepository;
 import com.taller.seguridad.usuario.service.impl.UsuarioServiceImpl;
 import com.taller.seguridad.exception.InvalidRoleException;
-import com.taller.seguridad.exception.UltimoAdminActivoException;
 import com.taller.seguridad.exception.UsuarioNotFoundException;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -22,8 +21,8 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -45,39 +44,51 @@ class UsuarioServiceImplTest {
     private UsuarioServiceImpl service;
 
     @Test
-    void actualizar_ultimoAdminDesactivar_lanzaUltimoAdminActivoException() {
+    void actualizar_cuentaAdmin_lanzaInvalidRoleException() {
         Usuario admin = usuario(1L, "ADMIN");
         when(usuarioRepository.findByIdForUpdate(1L)).thenReturn(Optional.of(admin));
-        when(usuarioRepository.countByActivoTrueAndRolNombre("ADMIN")).thenReturn(1L);
 
-        assertThrows(UltimoAdminActivoException.class,
-                () -> service.actualizar(1L, new ActualizarUsuarioRequest("ADMIN", false)));
+        assertThrows(InvalidRoleException.class,
+                () -> service.actualizar(1L, new ActualizarUsuarioRequest("MECANICO", false)));
 
         verify(rolRepository, never()).findByNombre(any());
+        assertEquals("ADMIN", admin.getRol().getNombre());
+        assertTrue(admin.isActivo());
     }
 
     @Test
-    void actualizar_ultimoAdminCambiarRol_lanzaUltimoAdminActivoException() {
+    void actualizar_cuentaAdminConRolAdmin_lanzaInvalidRoleException() {
         Usuario admin = usuario(1L, "ADMIN");
         when(usuarioRepository.findByIdForUpdate(1L)).thenReturn(Optional.of(admin));
-        when(usuarioRepository.countByActivoTrueAndRolNombre("ADMIN")).thenReturn(1L);
 
-        assertThrows(UltimoAdminActivoException.class,
-                () -> service.actualizar(1L, new ActualizarUsuarioRequest("MECANICO", true)));
+        assertThrows(InvalidRoleException.class,
+                () -> service.actualizar(1L, new ActualizarUsuarioRequest("ADMIN", true)));
     }
 
     @Test
-    void actualizar_conOtroAdminActivo_permiteDesactivar() {
-        Usuario admin = usuario(1L, "ADMIN");
-        Rol rolAdmin = new Rol("ADMIN");
-        when(usuarioRepository.findByIdForUpdate(1L)).thenReturn(Optional.of(admin));
-        when(usuarioRepository.countByActivoTrueAndRolNombre("ADMIN")).thenReturn(2L);
-        when(rolRepository.findByNombre("ADMIN")).thenReturn(Optional.of(rolAdmin));
-        when(userMapper.toUsuarioResponse(admin)).thenReturn(respuesta(admin, "ADMIN"));
+    void actualizar_noAdminPromoverAAdmin_lanzaInvalidRoleException() {
+        Usuario jefe = usuario(2L, "JEFE_TALLER");
+        when(usuarioRepository.findByIdForUpdate(2L)).thenReturn(Optional.of(jefe));
 
-        service.actualizar(1L, new ActualizarUsuarioRequest("ADMIN", false));
+        assertThrows(InvalidRoleException.class,
+                () -> service.actualizar(2L, new ActualizarUsuarioRequest("ADMIN", true)));
 
-        assertFalse(admin.isActivo());
+        verify(rolRepository, never()).findByNombre(any());
+        assertEquals("JEFE_TALLER", jefe.getRol().getNombre());
+    }
+
+    @Test
+    void actualizar_jefePuedeCambiarAMecanico() {
+        Usuario jefe = usuario(2L, "JEFE_TALLER");
+        Rol rolMecanico = new Rol("MECANICO");
+        when(usuarioRepository.findByIdForUpdate(2L)).thenReturn(Optional.of(jefe));
+        when(rolRepository.findByNombre("MECANICO")).thenReturn(Optional.of(rolMecanico));
+        when(userMapper.toUsuarioResponse(jefe)).thenReturn(respuesta(jefe, "MECANICO"));
+
+        service.actualizar(2L, new ActualizarUsuarioRequest("MECANICO", true));
+
+        assertEquals("MECANICO", jefe.getRol().getNombre());
+        assertTrue(jefe.isActivo());
     }
 
     @Test
@@ -98,6 +109,18 @@ class UsuarioServiceImplTest {
 
         assertEquals("hash-bcrypt", usuario.getPassword());
         verify(passwordEncoder).encode("Pass123!");
+    }
+
+    @Test
+    void resetPassword_conFlagFalseDelCliente_loFuerzaATrue() {
+        Usuario usuario = usuario(2L, "MECANICO");
+        when(usuarioRepository.findByIdForUpdate(2L)).thenReturn(Optional.of(usuario));
+        when(passwordEncoder.encode("Pass123!")).thenReturn("hash-bcrypt");
+        when(userMapper.toUsuarioResponse(usuario)).thenReturn(respuesta(usuario, "MECANICO"));
+
+        service.resetPassword(2L, new ResetPasswordRequest("Pass123!", false));
+
+        assertTrue(usuario.isCambioPasswordPendiente());
     }
 
     @Test

@@ -1,6 +1,6 @@
-package com.taller.inicializacion;
+package com.taller.demo;
 
-import com.taller.inicializacion.service.DemoDataService;
+import com.taller.demo.service.DemoDataService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.boot.ApplicationArguments;

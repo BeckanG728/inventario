@@ -39,7 +39,8 @@ public class PreparacionSeguridadImpl implements PreparacionSeguridad {
                             .orElseThrow(() -> new IllegalStateException(
                                     "FATAL: el rol " + rolNombre + " no existe, revisar migración V1"));
                     Usuario usuario = new Usuario(nombre, passwordEncoder.encode(password), rol);
-                    usuario.setCambioPasswordPendiente(false);
+                    // Solo el JEFE demo usa una contraseña provisional; los mecánicos ya son definitivas.
+                    usuario.setCambioPasswordPendiente("JEFE_TALLER".equals(rolNombre));
                     var guardado = usuarioRepository.save(usuario);
                     return new UsuarioDemo(guardado.getId(), guardado.getUsername());
                 });

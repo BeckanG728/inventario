@@ -37,6 +37,36 @@ class InMemoryRateLimitStoreTest {
     }
 
     @Test
+    void numeroDeClavesDeUsuarioQuedaAcotado() {
+        InMemoryRateLimitStore store = new InMemoryRateLimitStore(Clock.fixed(AHORA, ZoneOffset.UTC));
+        for (int i = 0; i < InMemoryRateLimitStore.MAX_CLAVES; i++) {
+            store.incrementar("login:user:u" + i, VENTANA);
+        }
+
+        RateLimitStore.Resultado primero = store.incrementar("login:user:nuevo1", VENTANA);
+        RateLimitStore.Resultado segundo = store.incrementar("login:user:nuevo2", VENTANA);
+
+        assertEquals(1, primero.contador());
+        assertEquals(2, segundo.contador());
+    }
+
+    @Test
+    void desbordamientoEsPorFamilia_noComparteContadorEntreIpYUsuario() {
+        InMemoryRateLimitStore store = new InMemoryRateLimitStore(Clock.fixed(AHORA, ZoneOffset.UTC));
+        for (int i = 0; i < InMemoryRateLimitStore.MAX_CLAVES; i++) {
+            store.incrementar("login:ip:" + i, VENTANA);
+        }
+
+        RateLimitStore.Resultado usuario = store.incrementar("login:user:nuevo", VENTANA);
+        RateLimitStore.Resultado otroUsuario = store.incrementar("login:user:otro", VENTANA);
+        RateLimitStore.Resultado ip = store.incrementar("login:ip:nueva", VENTANA);
+
+        assertEquals(1, usuario.contador());
+        assertEquals(2, otroUsuario.contador());
+        assertEquals(1, ip.contador());
+    }
+
+    @Test
     void vencidaLaVentanaElContadorSeReinicia() {
         InMemoryRateLimitStore store = new InMemoryRateLimitStore(Clock.fixed(AHORA, ZoneOffset.UTC));
         store.incrementar("login:ip:1.2.3.4", VENTANA);

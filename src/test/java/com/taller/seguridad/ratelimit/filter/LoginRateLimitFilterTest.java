@@ -88,6 +88,40 @@ class LoginRateLimitFilterTest {
     }
 
     @Test
+    void uriConParametroDeMatriz_tambienPasaPorElGate() throws Exception {
+        resultado("login:ip:10.0.0.1", 1, 60);
+        resultado("login:user:juan", 1, 60);
+        MockHttpServletRequest request = login();
+        request.setRequestURI("/api/auth/login;jsessionid=abc");
+        boolean[] paso = {false};
+        FilterChain chain = (req, res) -> paso[0] = true;
+
+        filtro.doFilter(request, new MockHttpServletResponse(), chain);
+
+        assertTrue(paso[0]);
+        verify(store).incrementar("login:user:juan", VENTANA);
+    }
+
+    @Test
+    void usernameDemasiadoLargo_cuentaPorUsuarioInvalido() throws Exception {
+        JsonNode usernameLargo = mock(JsonNode.class);
+        when(usernameLargo.asText(null)).thenReturn("u".repeat(51));
+        JsonNode raiz = mock(JsonNode.class);
+        when(raiz.isObject()).thenReturn(true);
+        when(raiz.path("username")).thenReturn(usernameLargo);
+        when(objectMapper.readTree(any(byte[].class))).thenReturn(raiz);
+        resultado("login:ip:10.0.0.1", 1, 60);
+        resultado("login:user:inválido", 1, 60);
+        boolean[] paso = {false};
+        FilterChain chain = (request, response) -> paso[0] = true;
+
+        filtro.doFilter(login(), new MockHttpServletResponse(), chain);
+
+        assertTrue(paso[0]);
+        verify(store).incrementar("login:user:inválido", VENTANA);
+    }
+
+    @Test
     void excedeLimitePorIp_devuelve429ConRetryAfterYEvento() throws Exception {
         resultado("login:ip:10.0.0.1", 6, 45);
         resultado("login:user:juan", 1, 60);
@@ -127,19 +161,20 @@ class LoginRateLimitFilterTest {
     }
 
     @Test
-    void sinUsername_soloAplicaElLimitePorIp() throws Exception {
+    void sinUsername_tambienCuentaPorUsuarioInvalido() throws Exception {
         JsonNode raiz = mock(JsonNode.class);
         when(raiz.isObject()).thenReturn(true);
         when(raiz.path("username")).thenReturn(mock(JsonNode.class));
         when(objectMapper.readTree(any(byte[].class))).thenReturn(raiz);
         resultado("login:ip:10.0.0.1", 1, 60);
+        resultado("login:user:inválido", 1, 60);
 
         boolean[] paso = {false};
         filtro.doFilter(login(), new MockHttpServletResponse(), (request, response) -> paso[0] = true);
 
         assertTrue(paso[0]);
         verify(store).incrementar("login:ip:10.0.0.1", VENTANA);
-        verify(store, never()).incrementar(org.mockito.ArgumentMatchers.startsWith("login:user:"), any());
+        verify(store).incrementar("login:user:inválido", VENTANA);
     }
 
     @Test
